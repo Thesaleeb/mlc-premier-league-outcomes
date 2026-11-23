@@ -1,4 +1,4 @@
-"""In-memory checks of the frozen data preparation; no downloads or file writes."""
+"""Recreate the data preparation in memory to check the saved dataset."""
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -6,9 +6,11 @@ from milestone2.experiment import SEED, KEYS, HISTORY, NUMERIC, CATEGORICAL, dat
 
 
 def personalised_sample(source):
-    indices, _ = train_test_split(source.index, train_size=0.75,
-                                  stratify=source['FTR'], random_state=SEED)
-    return source.loc[indices].copy()
+    """Select the same 75% sample using the student ID as the seed."""
+    selected_rows, _ = train_test_split(
+        source.index, train_size=0.75, stratify=source['FTR'], random_state=SEED
+    )
+    return source.loc[selected_rows].copy()
 
 
 def historical_features(source):
@@ -31,15 +33,21 @@ def historical_features(source):
     team_history = pd.DataFrame(team_rows).sort_values(['Team', 'Date'], kind='stable')
     features = []
     for match in history[KEYS].itertuples(index=False):
-        row = dict(zip(KEYS, match))
+        match_features = dict(zip(KEYS, match))
         for side, team in [('home', match.HomeTeam), ('away', match.AwayTeam)]:
-            prior = team_history.loc[(team_history['Team'] == team) &
-                                     (team_history['Date'] < match.Date)].tail(5)
-            row[f'{side}_last5_points'] = float(prior['Points'].sum())
-            row[f'{side}_last5_wins'] = int(prior['Win'].sum())
-            row[f'{side}_last5_avg_goals_scored'] = float(prior['GoalsFor'].mean()) if len(prior) else 0.0
-            row[f'{side}_last5_avg_goals_conceded'] = float(prior['GoalsAgainst'].mean()) if len(prior) else 0.0
-        features.append(row)
+            # Excluding the whole current date also excludes other same-day games.
+            earlier = (team_history['Team'] == team) & (team_history['Date'] < match.Date)
+            previous_matches = team_history.loc[earlier].tail(5)
+            match_features[f'{side}_last5_points'] = float(previous_matches['Points'].sum())
+            match_features[f'{side}_last5_wins'] = int(previous_matches['Win'].sum())
+            if previous_matches.empty:
+                goals_scored = goals_conceded = 0.0
+            else:
+                goals_scored = float(previous_matches['GoalsFor'].mean())
+                goals_conceded = float(previous_matches['GoalsAgainst'].mean())
+            match_features[f'{side}_last5_avg_goals_scored'] = goals_scored
+            match_features[f'{side}_last5_avg_goals_conceded'] = goals_conceded
+        features.append(match_features)
     result = pd.DataFrame(features)[KEYS + HISTORY]
     result['Date'] = result['Date'].dt.strftime('%d/%m/%Y')
     return result

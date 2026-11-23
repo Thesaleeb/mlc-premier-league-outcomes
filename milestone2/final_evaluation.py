@@ -18,7 +18,7 @@ def validate_probabilities(probabilities):
 
 
 def probability_scores(y_true, probabilities):
-    """H,D,A columns explicitly; avoid library alphabetical-label assumptions."""
+    """Calculate log loss and Brier score with columns in H,D,A order."""
     validate_probabilities(probabilities)
     truth = np.asarray(y_true)
     require(len(truth) == len(probabilities) and np.isin(truth, LABELS).all(), 'Invalid probability truth labels.')
@@ -55,6 +55,7 @@ def tables_from_predictions(predictions, frozen):
 
 
 def load_saved_evaluation(root):
+    """Read saved predictions and check that their reported scores are correct."""
     check_evidence(root)
     directory = Path(root) / 'milestone2/results'
     frozen = json.loads((directory / 'experiment_freeze.json').read_text(encoding='utf-8'))

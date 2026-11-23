@@ -1,0 +1,28 @@
+Readability revision - 24 November 2026
+
+The main project helpers and M1/M2 notebook explanations were reviewed for a CS
+student viva. This is a readability edit, not a change of authorship or an attempt
+to guarantee any AI-detector result. AI assistance remains disclosed.
+
+Changes:
+- More descriptive names for sampling, previous-match history and CV variables.
+- Plain loops for pipeline creation, class-metric rows and evidence checks.
+- Short explanations of the training boundary, chronology and saved-result review.
+- Fixed a missing require import in the guarded M2 development helper.
+- Removed duplicated notebook wording and clarified that LR's highest test
+  macro-F1 claim applies to the M2 models, before the separate AI comparison.
+- Review cells now display the existing AI figures without rewriting them.
+- Reworded the report draft in clearer English and added the missing Table 2 caption.
+
+The AI baseline code, generated response, protocol, predictions, scores and figures
+are kept byte-for-byte. Original historical source snapshots and M2 results remain
+unchanged. The old M2 submission ZIP stays intact. No new fitting, tuning or
+holdout predictions are part of this revision.
+
+Read the main helper source in Section 15 of football_project.ipynb. Section 16
+keeps the original implementation history; Section 17 contains the M3 source.
+The archived code is not rewritten to look like newly student-authored work.
+
+The report remains an AI-assisted draft. The brief requires your own analysis and
+wording. You still need to finalise that yourself and arrange accepted examiner
+access while keeping your repository private.

@@ -35,7 +35,7 @@ METRICS = ['accuracy', 'f1_macro', 'f1_weighted']
 
 
 def require(condition, message):
-    """Explicit exceptions stay enabled even if Python runs with -O."""
+    """Stop with an explanation when a data or experiment check fails."""
     if not bool(condition):
         raise ValueError(message)
 
@@ -276,6 +276,7 @@ def make_preprocessor(config, clusters=False):
 
 
 def model_pipelines(config):
+    """Give each classifier its own training-only preprocessing pipeline."""
     models = {
         'Dummy': DummyClassifier(strategy='most_frequent', random_state=SEED),
         'LogisticRegression': LogisticRegression(solver='lbfgs', max_iter=3000,
@@ -287,8 +288,13 @@ def model_pipelines(config):
                                                        max_depth=3, min_samples_leaf=5,
                                                        n_iter_no_change=None, random_state=SEED),
     }
-    return {name: Pipeline([('preprocess', make_preprocessor(config)), ('model', model)])
-            for name, model in models.items()}
+    pipelines = {}
+    for name, model in models.items():
+        pipelines[name] = Pipeline([
+            ('preprocess', make_preprocessor(config)),
+            ('model', model),
+        ])
+    return pipelines
 
 
 def search_spaces():
@@ -309,10 +315,15 @@ def scores(y_true, y_pred):
 
 
 def class_scores(y_true, y_pred):
+    """Return one row of precision, recall and F1 for each outcome."""
     precision, recall, f1, support = precision_recall_fscore_support(
         y_true, y_pred, labels=LABELS, zero_division=0)
-    return [{'label': label, 'precision': float(p), 'recall': float(r), 'f1': float(f), 'support': int(n)}
-            for label, p, r, f, n in zip(LABELS, precision, recall, f1, support)]
+    rows = []
+    for index, label in enumerate(LABELS):
+        rows.append({'label': label, 'precision': float(precision[index]),
+                     'recall': float(recall[index]), 'f1': float(f1[index]),
+                     'support': int(support[index])})
+    return rows
 
 
 def preprocessing_audit(fitted, train, config):
@@ -347,7 +358,10 @@ def check_evidence(root):
     """Check copied data/models/results against their original bytes."""
     root = Path(root)
     manifest = json.loads((root / 'evidence/copied_artifacts.json').read_text(encoding='utf-8'))
-    changed = [name for name, expected in manifest.items()
-               if not (root / name).is_file() or digest(root / name) != expected]
+    changed = []
+    for name, expected in manifest.items():
+        path = root / name
+        if not path.is_file() or digest(path) != expected:
+            changed.append(name)
     require(not changed, f'Frozen evidence missing or changed: {changed}')
     return len(manifest)

@@ -26,8 +26,8 @@
   },
   {
     "path": "data_preparation.py",
-    "sha256": "f6f4a506ef12ac103615f1b2d2b49d9bf265319c6c06ddb719d8a68e17cfffcd",
-    "lines": 65
+    "sha256": "48fea95bae70b34173254ae66242b556bfe8d42149adb73068d2e2ad9f3d8676",
+    "lines": 73
   },
   {
     "path": "evidence/source/m1_notebook_code.py.txt",
@@ -96,23 +96,23 @@
   },
   {
     "path": "milestone2/development.py",
-    "sha256": "68038be846756a5cdef88d50e1039f5b5245ddd4db191595c399347c5ec54110",
-    "lines": 132
+    "sha256": "1bcc557b78028befdc882e206d4fca72864e72f0106a2d22d17df280ee1b8fea",
+    "lines": 137
   },
   {
     "path": "milestone2/experiment.py",
-    "sha256": "aaae93e259193ac3e0eee4deff0849d7998c1e53fa1a3c7b1448866ff81d1d3b",
-    "lines": 353
+    "sha256": "59ce3b4edd0755cc739be274de9ccc15b39fecd02d86193edb6fd050d1796b42",
+    "lines": 367
   },
   {
     "path": "milestone2/final_evaluation.py",
-    "sha256": "aec62c85926644bb729ce5d8ddd1c2b99b5c409b97fbdef1a9541eb094936623",
-    "lines": 73
+    "sha256": "3c7ae178c2e84dab73eedce8338d3fa8f3bcce491b0d40b161e53bd07747442d",
+    "lines": 74
   },
   {
     "path": "notebook_support.py",
-    "sha256": "6e7b47302a73638e81c93021d82e0a5b1f6ac4d24fc8c41def2057d97ee15346",
-    "lines": 23
+    "sha256": "1b1464afa578b6703f615f1eb5b4a9b608979b043a4d35e6a9aa18b0f65b6224",
+    "lines": 25
   },
   {
     "path": "review.py",
