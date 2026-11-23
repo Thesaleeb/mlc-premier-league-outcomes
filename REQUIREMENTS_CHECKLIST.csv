@@ -16,6 +16,6 @@ criterion,requirement,evidence,status
 5 Presentation,Complete code as text in Appendix B,PDF Appendix B and source index,Complete selectable source text; APPENDIX_B_INDEX.json
 5 Presentation,Appropriate references and clear figures,PDF references and labelled plots,Rendered and visually reviewed; references included
 5 Presentation,Student own analysis required by brief,Student preference recorded; AI-assisted draft disclosed,student must review and write final analysis
-Submission,Dataset URLs and used datasets in repository,README.md and data directory,verify after push
+Submission,Dataset URLs and used datasets in repository,README.md and data directory,Uploaded to private repository; student arranging approved examiner access
 Submission,Demonstration video if module team requires one,Brief mentions both video and on-campus viva,student must confirm video arrangement
 Submission,Moodle upload and any late-submission arrangement,Not performed by this workflow,student action

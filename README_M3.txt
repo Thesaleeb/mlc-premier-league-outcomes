@@ -39,16 +39,23 @@ Important files:
     milestone2/results/               unchanged original scores/predictions
     data/                             exact used datasets, manifests and sources
     MLC_Final_Report_DRAFT.pdf         single report draft with Appendices A-C
+    MLC_Final_Report_DRAFT.docx        editable report with the same code and AI log
     REPORT_BODY_DRAFT.txt              editable AI-assisted body evidence
     APPENDIX_B_INDEX.json             complete source index and hashes
     REQUIREMENTS_CHECKLIST.csv         requirement coverage and personal steps
     VIVA_GUIDE.txt                     five-minute demonstration preparation
+    READABILITY_NOTES.txt             main-code and wording changes
+
+For later edits, open the Word copy. Keep the code in Appendix B and the genuine
+AI interaction in Appendix C intact. After finalising your own report analysis,
+use one complete Word or PDF document for the report upload, as the brief asks.
 
 Repository: https://github.com/Thesaleeb/mlc-premier-league-outcomes
 The student requested that all repositories be private. This repository therefore
 does not satisfy anonymous examiner access. The brief requests a public GitHub
 repository or accepted shared TKH OneDrive alternative. Resolve access with the
 module team before submission; no collaborator was added by this workflow.
+The student has said they will arrange approved private-repository access.
 
 The PDF is explicitly an AI-assisted review draft. The brief requires the student's
 own report text and analysis. Finalise that personally; do not submit this draft
