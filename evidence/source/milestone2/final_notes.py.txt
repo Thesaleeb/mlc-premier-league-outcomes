@@ -1,0 +1,159 @@
+"""Factual numerical notes for the student's own analysis, never a submission report."""
+from pathlib import Path
+
+import pandas as pd
+
+from milestone2.experiment import LABELS
+from milestone2.final_gate import MODEL_ORDER, read_freeze
+from milestone2.final_figures import DISPLAY
+
+
+def write_final_notes(root, metrics, reports, diagnostics):
+    root = Path(root)
+    directory = root / 'milestone2/results'
+    frozen = read_freeze(root)
+    cv = pd.read_csv(directory / 'development_model_comparison.csv')
+    selected = frozen['selected_model']['model']
+    table = metrics.set_index('model')
+    dummy = table.loc['Dummy']
+    leader = metrics.sort_values(['f1_macro', 'model'], ascending=[False, True]).iloc[0]
+    lines = ['# Final evaluation: factual working notes', '',
+        'KH6001CMD; student/seed 202301228. Executed numerical evidence for the student\'s own analysis, '
+        'not submission-ready coursework prose.', '',
+        '## Gate, frozen decisions and evaluation scope', '',
+        '- The original development notebook completed all 11 code cells without errors or warnings; '
+        '11 development protocol tests passed. Independent saved-prediction arithmetic checks passed. '
+        'A separate historical oracle checked all 9,192 development form values using only four '
+        'development-season source snapshots; same-day results were excluded.',
+        f'- Decision frozen at UTC {frozen["frozen_at_utc"]}: **{DISPLAY[selected]}**, '
+        f'C={frozen["models"][selected]["selected_search_parameters"]["model__C"]}, '
+        'class_weight=balanced. Selection maximises equal-fold development macro-F1. '
+        'The preselected model is unchanged after seeing the holdout.',
+        '- One planned evaluation compared the three already tuned supervised models and the majority baseline. '
+        'Every pipeline, including all preprocessing, was refitted using only the full 1,149 development matches '
+        'from 2021/22-2024/25. The same 276 personalised 2025/26 matches were used for each final comparison. '
+        'No further search, feature change, calibration or threshold optimisation occurred.',
+        '- Re-execution loads the recorded predictions and metrics, without another fit or holdout prediction pass. '
+        'Development archive/evidence is retained under development_archive/; original stage messages are historical.', '',
+        '## All holdout scores', '',
+        '| Model | Accuracy | Macro-F1 | Weighted-F1 | Log loss | Multiclass Brier |',
+        '|---|---:|---:|---:|---:|---:|']
+    for name in MODEL_ORDER:
+        row = table.loc[name]
+        lines.append(f'| {DISPLAY[name]} | {row.accuracy:.6f} | {row.f1_macro:.6f} | '
+                     f'{row.f1_weighted:.6f} | {row.log_loss:.6f} | {row.brier_multiclass:.6f} |')
+    lines += ['', 'Higher accuracy/F1 is better; lower log loss/Brier is better. Probabilities are explicitly '
+        'aligned to H,D,A. Log loss uses natural logs and clips probabilities at float64 epsilon. '
+        'The multiclass Brier score is the mean SUM of three squared errors (range 0..2), not the '
+        'binary or half-scaled convention. The deterministic majority baseline assigns zero probability '
+        'to minority classes, so its log loss is particularly poor and depends on the declared clipping rule. '
+        'No claim of probability calibration is made.', '',
+        f'- Highest development macro-F1: **{DISPLAY[selected]}**, {frozen["selected_model"]["score"]:.6f}.',
+        f'- Highest observed holdout macro-F1: **{DISPLAY[leader["model"]]}**, {leader["f1_macro"]:.6f}. '
+        + ('This agrees with the frozen development choice.' if leader['model'] == selected else
+           'This differs from the frozen development choice; the model selection is not changed.'), '',
+        '## Development-to-holdout comparison and baseline margins', '',
+        '| Model | Development mean macro-F1 | Development pooled macro-F1 | Holdout macro-F1 | Test minus mean CV | Test macro-F1 minus baseline | Test accuracy minus baseline |',
+        '|---|---:|---:|---:|---:|---:|---:|']
+    comparisons = []
+    for name in MODEL_ORDER:
+        variant = 'default' if name == 'Dummy' else 'tuned'
+        dev = cv.loc[cv.model.eq(name) & cv.variant.eq(variant)].iloc[0]
+        test = table.loc[name]
+        delta = float(test.f1_macro - dev.mean_fold_f1_macro)
+        margin = float(test.f1_macro - dummy.f1_macro)
+        accuracy_margin = float(test.accuracy - dummy.accuracy)
+        comparisons.append({'model': name, 'development_mean_macro_f1': dev.mean_fold_f1_macro,
+            'development_pooled_macro_f1': dev.pooled_oof_f1_macro, 'test_macro_f1': test.f1_macro,
+            'test_minus_mean_cv_macro_f1': delta, 'test_macro_f1_minus_dummy': margin,
+            'test_accuracy_minus_dummy': accuracy_margin})
+        lines.append(f'| {DISPLAY[name]} | {dev.mean_fold_f1_macro:.6f} | {dev.pooled_oof_f1_macro:.6f} | '
+                     f'{test.f1_macro:.6f} | {delta:+.6f} | {margin:+.6f} | {accuracy_margin:+.6f} |')
+    pd.DataFrame(comparisons).to_csv(directory / 'final_analysis_comparison.csv', index=False)
+    selected_change = next(r['test_minus_mean_cv_macro_f1'] for r in comparisons if r['model'] == selected)
+    lines += ['', f'- The selected model\'s holdout macro-F1 changed by {selected_change:+.6f} relative to mean CV. '
+        + ('A decrease is compatible with overfitting, season shift or sampling variability, but does not identify a cause. '
+           if selected_change < 0 else
+           'There is no observed drop for this model; this does not establish absence of overfitting. ') +
+        'Final training used more matches than any CV fold, and validation/test seasons and class proportions differ. '
+        'These comparisons are descriptive rather than a controlled causal or significance test.',
+        '- Macro-F1 gives the three outcome classes equal weight. A model can improve macro-F1 while losing '
+        'accuracy against the home-win baseline; both metrics are reported. No confidence intervals, '
+        'significance claims or claims that small ranking differences are meaningful are made.', '',
+        '## Actual development tuning effects', '']
+    for name in MODEL_ORDER[1:]:
+        a = cv.loc[cv.model.eq(name) & cv.variant.eq('default')].iloc[0]
+        b = cv.loc[cv.model.eq(name) & cv.variant.eq('tuned')].iloc[0]
+        lines.append(f'- {DISPLAY[name]}: reference {a.mean_fold_f1_macro:.6f}, tuned '
+                     f'{b.mean_fold_f1_macro:.6f}, change {b.mean_fold_f1_macro-a.mean_fold_f1_macro:+.6f} mean macro-F1.')
+    lines += ['- All three changes above are observed development improvements. They reuse the search folds and '
+        'are not independent estimates of a tuning benefit. Untuned models were deliberately not retested '
+        'on the holdout; no holdout tuning-benefit claim is possible. The K-Means experiment was not selected '
+        'and is not added to the final evaluation.', '', '## Class-level evidence', '',
+        '| Model | Label | Precision | Recall | F1 | Support |', '|---|---|---:|---:|---:|---:|']
+    for row in reports.to_dict('records'):
+        lines.append(f'| {DISPLAY[row["model"]]} | {row["label"]} | {row["precision"]:.6f} | '
+                     f'{row["recall"]:.6f} | {row["f1"]:.6f} | {row["support"]} |')
+    lines.append('')
+    for name in MODEL_ORDER[1:]:
+        group = reports.loc[reports.model.eq(name)].sort_values(['f1', 'label'])
+        low, high = group.iloc[0], group.iloc[-1]
+        lines.append(f'- {DISPLAY[name]}: lowest observed class F1 is {low.label} ({low.f1:.6f}); '
+                     f'highest is {high.label} ({high.f1:.6f}). These observations do not establish a universal class difficulty.')
+    lines += ['', '## Class balance and unseen values', '',
+        '| Label | Development count | Development fraction | Holdout count | Holdout fraction |',
+        '|---|---:|---:|---:|---:|']
+    for label in LABELS:
+        a, b = diagnostics['development_class_counts'][label], diagnostics['test_class_counts'][label]
+        lines.append(f'| {label} | {a} | {a/1149:.6f} | {b} | {b/276:.6f} |')
+    lines.append('')
+    for name, info in diagnostics['unseen_categorical_values'].items():
+        lines.append(f'- {name}: {info["unseen_rows"]}/276 rows ({info["unseen_fraction"]:.1%}) contain '
+                     f'values not learned by the development encoder. Unseen values: '
+                     f'{", ".join(info["unseen_values"]) or "none"}.')
+    lines += ['', 'Numeric mean differences in development-SD units are saved in final_input_diagnostics.json. '
+        'These and categorical/class summaries are descriptive shift diagnostics, not statistical evidence '
+        'of a particular cause of performance change. They are not used to revise the experiment.', '',
+        '## Limits to interpretation', '',
+        '- The personalised sample is small: 1,425 matches, with 1,149 available for fitting and only 276 in '
+        'the final season. Fixtures share clubs and time periods; independence is imperfect.',
+        '- Class imbalance makes accuracy alone insufficient. Minority-class precision/recall/F1 and support '
+        'are all retained, including zeros. Draws may be difficult even when home-win accuracy is strong.',
+        '- Hyperparameters and model family used the same three expanding CV folds. Selected development '
+        'scores can be optimistic, and differences across models have not been established as statistically meaningful.',
+        '- Some clubs have zero/partial history, and returning clubs can have stale cross-season history. '
+        'Only the source EPL history from 2021/22 onward contributes; earlier leagues and cups are absent.',
+        '- Later seasons contain unseen categorical values. handle_unknown=ignore encodes those categories '
+        'as zeros without refitting. Season is entirely unseen in the test; division is constant. '
+        'These inherited inputs and preprocessing choices were frozen, not revised after testing.',
+        '- Archived referees and kickoff times have not been proven available at the intended prediction '
+        'time. This is an unresolved deployment-availability limitation, not permission to claim a live forecasting result.',
+        '- Milestone 1 inspected the historical holdout descriptively and personalised the full five-season '
+        'sample using outcome-stratified sampling. No holdout model scores were used for model selection, '
+        'but this is not a completely pristine, prospectively sampled test. A new future-season test would be stronger.',
+        '- The verified policy is rolling pre-match prediction: results of earlier completed evaluation '
+        'fixtures, including unsampled source matches, may contribute to form for later dates. Model weights '
+        'and preprocessing stay fixed during the holdout. This is not forecasting the whole season before it begins.',
+        '- One planned holdout evaluation has now been consumed. Further model development must use development '
+        'data or a separately defined future test; repeated views of this evidence do not create a new independent test.', '',
+        '## Files and execution evidence', '',
+        'All CSV metrics and per-class values are verified against saved predictions and the notebook\'s '
+        'machine-readable printed tables. Matrices use true rows / predicted columns in H,D,A order. '
+        'Charts are saved at 300 dpi as PNG and also as vector PDF. See experiment_metadata.json for exact '
+        'settings, versions, seeds, dataset counts, artifact paths and fitting/evaluation timestamps. '
+        'See final_execution_summary.json for actual new-cell execution status and final_verification.json '
+        'for independent arithmetic, probability, identity, preprocessing and figure checks. '
+        'The original development notebook and matching execution evidence remain archived.', '',
+        'The requested artifacts are:', '',
+        '- football_milestone2.ipynb',
+        '- results/final_test_metrics.csv', '- results/final_test_predictions.csv',
+        '- results/final_confusion_matrices.png', '- results/model_comparison.png',
+        '- results/per_class_f1.png', '- results/experiment_metadata.json',
+        '- final_evaluation_summary.md', '',
+        'Additional plots: results/development_cv_comparison.png and results/baseline_vs_tuned.png; '
+        'each of the five figures also has a matching PDF. Additional numerical evidence and fitted '
+        'pipelines are listed in experiment_metadata.json. Reproduction and cache behaviour are in '
+        'FINAL_EVALUATION_README.md.']
+    path = root / 'milestone2/final_evaluation_summary.md'
+    path.write_text('\n'.join(lines), encoding='utf-8')
+    return pd.DataFrame(comparisons)

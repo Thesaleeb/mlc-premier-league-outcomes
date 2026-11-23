@@ -1,0 +1,20 @@
+{
+  "success": true,
+  "checks": [
+    "verify_sample_and_features",
+    "verify_history",
+    "verify_development",
+    "verify_search_and_selection",
+    "verify_final",
+    "verify_synthetic_and_guards",
+    "90 unchanged M2 frozen artifacts",
+    "independent integer-confusion arithmetic",
+    "independent probability metrics",
+    "cached replay with all model calls blocked",
+    "full generated baseline source matches pre-run response",
+    "16 sequentially executed notebook cells without errors"
+  ],
+  "fresh_model_calls_during_verification": 0,
+  "report_status": "AI-assisted draft; student must finalise own analysis",
+  "viva_attendance_and_video": "not verified"
+}

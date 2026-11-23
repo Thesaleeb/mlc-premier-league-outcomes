@@ -1,0 +1,19 @@
+{
+  "status": "complete",
+  "started_utc": "2026-11-23T19:27:53.070330+00:00",
+  "protocol_sha256": "aafc1313ad9ba97b3047d0a2a226b53b11ea4b106de67908cb48fd5e6a6796a7",
+  "planned_cv_fits": 3,
+  "planned_final_fits": 1,
+  "planned_final_prediction_calls": 1,
+  "completed_fits": 4,
+  "python": "3.13.6",
+  "completed_final_prediction_calls": 1,
+  "finished_utc": "2026-11-23T19:27:53.280688+00:00",
+  "artifacts": {
+    "cv_predictions.csv": "3d213c3545a401a1a6a75633adf68d836585cb4a96cb3aa07823cf34ec8b9f74",
+    "test_predictions.csv": "32678e0a8afc775a2e90bd5f5b590ecc363ac3e158b2b55bfd40c83cc134058c",
+    "folds.csv": "2402ab880d096cdb7df9357b928c0ff60ea6602646bd0bc5419f1266993b9ec0",
+    "preprocessing_audit.json": "c9164540591581c1df26869ca932775842b79b360a43b01c76c77fa20ee1b45b",
+    "fitted_tree.txt": "9456c5e59469b21ad03223c3624de7e565137a428f7803ee9a81e03167ce51d9"
+  }
+}

@@ -1,0 +1,127 @@
+[
+  {
+    "path": "ai_analysis.py",
+    "sha256": "05c1bf00f246c9baa6b090c47fc24982d7a90e2d5b9f36e0b4f172b0efe3be08",
+    "lines": 84
+  },
+  {
+    "path": "ai_baseline.py",
+    "sha256": "f9fb1c72af1e05cfc4ab82a0aba085c0abd946375be46cec44ab6def9ccf9d3e",
+    "lines": 164
+  },
+  {
+    "path": "audit/__init__.py",
+    "sha256": "edc40b9b6fb1ac8d3c72cd899e70b2fbdae4516bfcd0d27c2dd7cf98df50801e",
+    "lines": 1
+  },
+  {
+    "path": "audit/safety.py",
+    "sha256": "5c1e4aa64eee4dad30ee10e6f24e70185c2718ab4d5a09919ffccf26a429b2db",
+    "lines": 27
+  },
+  {
+    "path": "audit/verify.py",
+    "sha256": "06f41339ecc6e449380db0b553e7336837c666aac5e64bbe342a16bfadc2bf52",
+    "lines": 470
+  },
+  {
+    "path": "data_preparation.py",
+    "sha256": "f6f4a506ef12ac103615f1b2d2b49d9bf265319c6c06ddb719d8a68e17cfffcd",
+    "lines": 65
+  },
+  {
+    "path": "evidence/source/m1_notebook_code.py.txt",
+    "sha256": "c8bb8bbbdcde0cab448fa9ae65ba77901595e2676521ce86c9b5ad5846d30737",
+    "lines": 624
+  },
+  {
+    "path": "evidence/source/m2_notebook_code.py.txt",
+    "sha256": "c1f77c2c4f169a5e4ba371e7829ffb1e01a290f2a3fdc89ae6bc0842ab8113dd",
+    "lines": 216
+  },
+  {
+    "path": "evidence/source/milestone2/append_final_notebook.py.txt",
+    "sha256": "67ac7858adf0ed1d2c753d8e25c52d0aaac8ee87795ad63ed62daf22ad337c5e",
+    "lines": 216
+  },
+  {
+    "path": "evidence/source/milestone2/experiment.py.txt",
+    "sha256": "676615a41070e909e105c760c4ea4d5bf485623cbdbefd9f97c886f21a576432",
+    "lines": 637
+  },
+  {
+    "path": "evidence/source/milestone2/final_evaluation.py.txt",
+    "sha256": "23626e76c0ee8282454e9b9079a2bb9db101d3a15e0ab7ebc270a997d8b1b6f1",
+    "lines": 331
+  },
+  {
+    "path": "evidence/source/milestone2/final_figures.py.txt",
+    "sha256": "d7ef9c1558f6fedbf3432d12085d752ffa2c8650a4a6b92ad90313d81d3855a8",
+    "lines": 172
+  },
+  {
+    "path": "evidence/source/milestone2/final_gate.py.txt",
+    "sha256": "7496107e23a66f0693b42edc673ccd4f90ecbad80e72dbf66edd10b8a8747ed2",
+    "lines": 204
+  },
+  {
+    "path": "evidence/source/milestone2/final_notes.py.txt",
+    "sha256": "a939e12d8423b8ddd3a1b1fe699e7658e7172cbd012a2a24d42ab83d2ec6ae51",
+    "lines": 159
+  },
+  {
+    "path": "evidence/source/milestone2/run_final_notebook.py.txt",
+    "sha256": "c7b199df46a747660baef9d9080fde3aeacf4aa6da32c3c079d76c8397a44e62",
+    "lines": 77
+  },
+  {
+    "path": "evidence/source/milestone2/tests/test_final.py.txt",
+    "sha256": "1de808524d0fe1c6aad90377f40fe78518310f08db5e80525e3e8a276934aab8",
+    "lines": 129
+  },
+  {
+    "path": "evidence/source/milestone2/verify_final.py.txt",
+    "sha256": "3f5f8c78a04ecfe3343328faa6bc7aa6e04e4b6e9d7b671e2a1cbd0af47ede76",
+    "lines": 218
+  },
+  {
+    "path": "evidence/source/milestone2/verify_results.py.txt",
+    "sha256": "19843a9fa144ed07f9cfe57c2acca8a61ac94f6905252a20d4baa69412b5c22d",
+    "lines": 217
+  },
+  {
+    "path": "milestone2/__init__.py",
+    "sha256": "b8a63afc43d07a5e3d24227b361598d2cb5c70c30b1b1ebd889a5963dada13e1",
+    "lines": 1
+  },
+  {
+    "path": "milestone2/development.py",
+    "sha256": "68038be846756a5cdef88d50e1039f5b5245ddd4db191595c399347c5ec54110",
+    "lines": 132
+  },
+  {
+    "path": "milestone2/experiment.py",
+    "sha256": "aaae93e259193ac3e0eee4deff0849d7998c1e53fa1a3c7b1448866ff81d1d3b",
+    "lines": 353
+  },
+  {
+    "path": "milestone2/final_evaluation.py",
+    "sha256": "aec62c85926644bb729ce5d8ddd1c2b99b5c409b97fbdef1a9541eb094936623",
+    "lines": 73
+  },
+  {
+    "path": "notebook_support.py",
+    "sha256": "6e7b47302a73638e81c93021d82e0a5b1f6ac4d24fc8c41def2057d97ee15346",
+    "lines": 23
+  },
+  {
+    "path": "review.py",
+    "sha256": "8e05ca79e6b117e80b1e7461ac90e5a1290971607ef4d1bc90429b6a4a20f588",
+    "lines": 27
+  },
+  {
+    "path": "verify_m3.py",
+    "sha256": "2daa4dc04b81bda2f438a47fe10c783e7ee2cb656fbc1c2e6c06d4d2817e3681",
+    "lines": 86
+  }
+]

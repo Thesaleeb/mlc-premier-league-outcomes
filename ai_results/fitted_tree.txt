@@ -1,0 +1,67 @@
+|--- num__home_last5_points <= -0.058609
+|   |--- num__away_last5_points <= 0.732899
+|   |   |--- num__home_last5_avg_goals_conceded <= 0.599914
+|   |   |   |--- cat__HomeTeam_Nott'm Forest <= 0.500000
+|   |   |   |   |--- num__match_month <= 0.501536
+|   |   |   |   |   |--- class: H
+|   |   |   |   |--- num__match_month >  0.501536
+|   |   |   |   |   |--- class: D
+|   |   |   |--- cat__HomeTeam_Nott'm Forest >  0.500000
+|   |   |   |   |--- class: D
+|   |   |--- num__home_last5_avg_goals_conceded >  0.599914
+|   |   |   |--- num__away_last5_points <= -0.909423
+|   |   |   |   |--- num__match_day_of_week <= -0.587763
+|   |   |   |   |   |--- class: H
+|   |   |   |   |--- num__match_day_of_week >  -0.587763
+|   |   |   |   |   |--- class: D
+|   |   |   |--- num__away_last5_points >  -0.909423
+|   |   |   |   |--- num__match_month <= 1.032289
+|   |   |   |   |   |--- class: A
+|   |   |   |   |--- num__match_month >  1.032289
+|   |   |   |   |   |--- class: A
+|   |--- num__away_last5_points >  0.732899
+|   |   |--- cat__AwayTeam_Man City <= 0.500000
+|   |   |   |--- cat__Season_2022/23 <= 0.500000
+|   |   |   |   |--- num__home_last5_points <= -1.155817
+|   |   |   |   |   |--- class: A
+|   |   |   |   |--- num__home_last5_points >  -1.155817
+|   |   |   |   |   |--- class: A
+|   |   |   |--- cat__Season_2022/23 >  0.500000
+|   |   |   |   |--- num__home_last5_points <= -0.881515
+|   |   |   |   |   |--- class: D
+|   |   |   |   |--- num__home_last5_points >  -0.881515
+|   |   |   |   |   |--- class: A
+|   |   |--- cat__AwayTeam_Man City >  0.500000
+|   |   |   |--- num__home_last5_points <= -0.607213
+|   |   |   |   |--- class: A
+|   |   |   |--- num__home_last5_points >  -0.607213
+|   |   |   |   |--- class: A
+|--- num__home_last5_points >  -0.058609
+|   |--- cat__HomeTeam_Man City <= 0.500000
+|   |   |--- cat__Referee_S Attwell <= 0.500000
+|   |   |   |--- cat__HomeTeam_Tottenham <= 0.500000
+|   |   |   |   |--- cat__AwayTeam_Liverpool <= 0.500000
+|   |   |   |   |   |--- class: H
+|   |   |   |   |--- cat__AwayTeam_Liverpool >  0.500000
+|   |   |   |   |   |--- class: A
+|   |   |   |--- cat__HomeTeam_Tottenham >  0.500000
+|   |   |   |   |--- num__away_last5_avg_goals_conceded <= 0.319940
+|   |   |   |   |   |--- class: A
+|   |   |   |   |--- num__away_last5_avg_goals_conceded >  0.319940
+|   |   |   |   |   |--- class: H
+|   |   |--- cat__Referee_S Attwell >  0.500000
+|   |   |   |--- num__away_last5_avg_goals_conceded <= -0.131266
+|   |   |   |   |--- class: H
+|   |   |   |--- num__away_last5_avg_goals_conceded >  -0.131266
+|   |   |   |   |--- class: H
+|   |--- cat__HomeTeam_Man City >  0.500000
+|   |   |--- num__match_month <= 0.501536
+|   |   |   |--- num__match_month <= -0.825346
+|   |   |   |   |--- class: H
+|   |   |   |--- num__match_month >  -0.825346
+|   |   |   |   |--- class: H
+|   |   |--- num__match_month >  0.501536
+|   |   |   |--- num__home_last5_avg_goals_scored <= 1.526442
+|   |   |   |   |--- class: H
+|   |   |   |--- num__home_last5_avg_goals_scored >  1.526442
+|   |   |   |   |--- class: D

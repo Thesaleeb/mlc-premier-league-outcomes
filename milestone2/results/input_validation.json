@@ -1,0 +1,20 @@
+{
+  "personalised_rows": 1425,
+  "cleaned_shape": [
+    1425,
+    19
+  ],
+  "model_inputs": 17,
+  "historical_features": 8,
+  "missing_cleaned_values": 0,
+  "duplicate_match_keys": 0,
+  "random_seed": 202301228,
+  "season_counts": {
+    "2021/22": 280,
+    "2022/23": 302,
+    "2023/24": 280,
+    "2024/25": 287,
+    "2025/26": 276
+  },
+  "holdout_label_use": "integrity checks only"
+}

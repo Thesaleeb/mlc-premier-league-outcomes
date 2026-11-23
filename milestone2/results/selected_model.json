@@ -1,0 +1,13 @@
+{
+  "model": "LogisticRegression",
+  "variant": "tuned",
+  "metric": "mean_fold_f1_macro",
+  "score": 0.4112391856681712,
+  "tie_break": "model then variant, lexicographic",
+  "parameters": {
+    "model__C": 0.01,
+    "model__class_weight": "balanced"
+  },
+  "final_test_evaluated": false,
+  "full_development_refit_performed": false
+}

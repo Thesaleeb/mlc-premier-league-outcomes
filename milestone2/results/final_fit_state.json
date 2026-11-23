@@ -1,0 +1,33 @@
+{
+  "status": "complete",
+  "started_at_utc": "2026-11-14T21:27:55.924061+00:00",
+  "freeze_sha256": "a1086dca45c9739d93dd0bbdc042650913c123561e0d8b30653173b756002b62",
+  "training_rows": 1149,
+  "test_rows_used_for_fit": 0,
+  "completed_at_utc": "2026-11-14T21:27:57.365952+00:00",
+  "model_files": {
+    "Dummy": {
+      "relative_path": "models/Dummy.joblib",
+      "sha256": "79f5f230f600cf7c9d803c4f37fee64e63b0c2d0b0754e9cede327231a455e1a"
+    },
+    "LogisticRegression": {
+      "relative_path": "models/LogisticRegression.joblib",
+      "sha256": "462600a4db23c007f58927adf0bbcac79ff6b9390a35582f7a7ef3b7eed7e4d4"
+    },
+    "RandomForest": {
+      "relative_path": "models/RandomForest.joblib",
+      "sha256": "0f79519b703c9e6dc9893b36449928ac02533bd8a62f71a2b65a8e4804abcc24"
+    },
+    "GradientBoosting": {
+      "relative_path": "models/GradientBoosting.joblib",
+      "sha256": "9dc5b62c583dd67a223ffa945a12acda082a47772ebc426bf0eb99f261b28ec8"
+    }
+  },
+  "fit_seconds": {
+    "Dummy": 0.09407580000697635,
+    "LogisticRegression": 0.053866100002778694,
+    "RandomForest": 0.4270097999833524,
+    "GradientBoosting": 0.7215101000037976
+  },
+  "preprocessing_audit_sha256": "ef02f1987b8b6284d617925dae866d63f2af1e0571f12d0d6d55d7c4bdd77ac1"
+}

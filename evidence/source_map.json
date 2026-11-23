@@ -1,0 +1,12 @@
+{
+  "milestone2/experiment.py": "evidence/source/milestone2/experiment.py.txt",
+  "milestone2/final_evaluation.py": "evidence/source/milestone2/final_evaluation.py.txt",
+  "milestone2/final_gate.py": "evidence/source/milestone2/final_gate.py.txt",
+  "milestone2/final_figures.py": "evidence/source/milestone2/final_figures.py.txt",
+  "milestone2/final_notes.py": "evidence/source/milestone2/final_notes.py.txt",
+  "milestone2/verify_results.py": "evidence/source/milestone2/verify_results.py.txt",
+  "milestone2/verify_final.py": "evidence/source/milestone2/verify_final.py.txt",
+  "milestone2/append_final_notebook.py": "evidence/source/milestone2/append_final_notebook.py.txt",
+  "milestone2/run_final_notebook.py": "evidence/source/milestone2/run_final_notebook.py.txt",
+  "milestone2/tests/test_final.py": "evidence/source/milestone2/tests/test_final.py.txt"
+}

@@ -1,0 +1,42 @@
+Five-minute demonstration - practise explaining, not reading
+
+0:00-0:40 Problem and sample: classify H/D/A, not goals. Show the source URLs,
+student ID 202301228, 75% stratified sample, 1425 rows and saved source indices.
+Explain why the sample draw differs from the later chronological split.
+
+0:40-1:30 Run the notebook from its root. Sections 1-4 show recorded EDA,
+missing values/outliers, the 17 inputs, previous-date-only form and the three
+season folds. Date is metadata. Preprocessing learns only from training rows.
+
+1:30-2:20 Show M2 configurations, searches and selection. There were 32
+candidates across three folds. Macro-F1 selected balanced LR with C=.01.
+K-Means distances did not improve the fixed reference LR. Saved M2 results
+are reviewed without refitting the original models.
+
+2:20-3:30 Show the actual AI log and frozen tree settings. Compare the exact
+276 test matches: LR 42.03% accuracy / .3938 macro-F1; AI tree 46.38% / .3998.
+Tree got 128 correct versus 116; only AI correct 48, only LR correct 36.
+Tree recognised 9/73 draws, LR 14/73; tree was worse on log loss and Brier.
+
+3:30-4:30 Explain the critique: arbitrary untuned tree settings, no guaranteed
+draw recall from balancing, redundant scaling/Div, uncertain future availability
+of referee and kickoff metadata, and uncalibrated tree probabilities. The AI
+knew M2 scores, and M2 also had AI help. This is not human-versus-AI evidence.
+
+4:30-5:00 Own conclusion: the student prefers accuracy even with few draws.
+That differs from the original metric. GB had 48.55% historical-test accuracy,
+but choosing it now would reuse the test; validate on genuinely later data.
+Historical EDA/stratification included the test, so avoid prospective claims.
+
+Be ready to answer:
+- Why macro-F1 rather than just accuracy? What changes if accuracy is the goal?
+- Why can 128 correct coexist with lower draw recall than 116 correct?
+- What does balanced class weighting actually do?
+- What is a zero-probability leaf, and why can it damage log loss?
+- Why is 0.3998 versus 0.3938 insufficient evidence of a significant improvement?
+- Why do previously completed test matches enter later rolling form?
+- What is cached Run All demonstrating, and what was actually trained earlier?
+- Why must future data be reserved before changing the selection criterion?
+
+Attendance and any requested demonstration video must be arranged by the student.
+This file is preparation, not evidence of attendance or a submitted recording.

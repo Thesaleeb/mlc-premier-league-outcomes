@@ -1,0 +1,35 @@
+{
+  "status": "complete",
+  "started_at_utc": "2026-11-14T21:27:58.180494+00:00",
+  "freeze_sha256": "a1086dca45c9739d93dd0bbdc042650913c123561e0d8b30653173b756002b62",
+  "inference_source_hashes": {
+    "milestone2/final_evaluation.py": "23626e76c0ee8282454e9b9079a2bb9db101d3a15e0ab7ebc270a997d8b1b6f1",
+    "milestone2/final_gate.py": "7496107e23a66f0693b42edc673ccd4f90ecbad80e72dbf66edd10b8a8747ed2",
+    "milestone2/experiment.py": "676615a41070e909e105c760c4ea4d5bf485623cbdbefd9f97c886f21a576432"
+  },
+  "planned_evaluation_passes": 1,
+  "model_order": [
+    "Dummy",
+    "LogisticRegression",
+    "RandomForest",
+    "GradientBoosting"
+  ],
+  "selected_model_before_outcomes": "LogisticRegression",
+  "retry_policy": "No second prediction pass. Inspect partial evidence if interrupted.",
+  "prediction_seconds": {
+    "Dummy": 0.0519448000122793,
+    "LogisticRegression": 0.05803410001681186,
+    "RandomForest": 0.09585529999458231,
+    "GradientBoosting": 0.05363819998456165
+  },
+  "predictions_sha256": "6d8de21dce60d1718bf6c2c2d22300d29ed21cde50d8f343701b50c1246a81bd",
+  "completed_at_utc": "2026-11-14T21:27:58.574810+00:00",
+  "evidence_hashes": {
+    "final_test_predictions.csv": "6d8de21dce60d1718bf6c2c2d22300d29ed21cde50d8f343701b50c1246a81bd",
+    "final_test_metrics.csv": "edff39f9fa8e96a3ca199bfb081c5f4965b8f511a633da8c25e8c964632248c9",
+    "final_classification_report.csv": "e8211c87eee6ab50d67ff8654e07e4ad9ffce784995b341b53bd3f206da1cb88",
+    "final_confusion_matrices.json": "2ce0afe1084b5ac5467eaef5f3aca721145a85762252077f688c3352d1737586"
+  },
+  "selected_model_after_outcomes": "LogisticRegression",
+  "parameters_changed_after_test": false
+}

@@ -1,0 +1,624 @@
+# Original cell 2
+from pathlib import Path
+from io import BytesIO
+from datetime import datetime, timezone
+import hashlib
+import json
+import platform
+import importlib.metadata
+import requests
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.base import clone
+from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.impute import SimpleImputer
+from sklearn.exceptions import NotFittedError
+from sklearn.utils.validation import check_is_fitted
+
+PROJECT_DIR = Path.cwd()
+if not (PROJECT_DIR / 'football_milestone1_verified.ipynb').is_file():
+    raise RuntimeError('Set the notebook working directory to the project folder.')
+STUDENT_ID = 202301228
+REVIEW_AS_OF = pd.Timestamp('2026-11-14')
+KEY_COLUMNS = ['Season', 'Date', 'HomeTeam', 'AwayTeam']
+data_dir = PROJECT_DIR / 'data/original'
+processed_dir = PROJECT_DIR / 'data/processed'
+data_dir.mkdir(parents=True, exist_ok=True)
+processed_dir.mkdir(parents=True, exist_ok=True)
+combined_path = data_dir / 'premier_league_combined.csv'
+personalised_path = processed_dir / 'premier_league_personalised.csv'
+enriched_path = processed_dir / 'premier_league_personalised_features.csv'
+cleaned_path = processed_dir / 'premier_league_cleaned.csv'
+config_path = processed_dir / 'preprocessing_config.json'
+
+def sha256_file(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+def require(condition, message):
+    if not bool(condition):
+        raise ValueError(message)
+
+def parse_match_date(series):
+    # Explicit formats avoid ambiguous month/day inference, including legacy dd/mm/yy.
+    parsed = pd.to_datetime(series, format='%d/%m/%Y', errors='coerce')
+    for date_format in ['%Y-%m-%d', '%d/%m/%y']:
+        parsed = parsed.fillna(pd.to_datetime(series, format=date_format, errors='coerce'))
+    return parsed
+
+dependencies = ['numpy', 'pandas', 'requests', 'scikit-learn', 'matplotlib',
+                'seaborn', 'nbformat', 'nbclient', 'ipykernel']
+environment = {name: importlib.metadata.version(name) for name in dependencies}
+print('Python:', platform.python_version())
+print('Dependency versions:', environment)
+print('Project folder:', PROJECT_DIR)
+print('Student ID / random seed:', STUDENT_ID)
+
+# Original cell 4
+season_map = {
+    '2021/22': '2122', '2022/23': '2223', '2023/24': '2324',
+    '2024/25': '2425', '2025/26': '2526',
+}
+base_url = 'https://www.football-data.co.uk/mmz4281'
+source_manifest_path = data_dir / 'source_manifest.json'
+source_manifest = (json.loads(source_manifest_path.read_text(encoding='utf-8'))
+                   if source_manifest_path.exists() else {'sources': {}})
+required_columns = ['Div', 'Date', 'Time', 'HomeTeam', 'AwayTeam',
+                    'FTHG', 'FTAG', 'FTR', 'Referee']
+all_frames = []
+for season_name, season_code in season_map.items():
+    csv_url = f'{base_url}/{season_code}/E0.csv'
+    file_name = f"epl_{season_name.replace('/', '_')}.csv"
+    file_path = data_dir / file_name
+    record = source_manifest['sources'].get(season_name)
+    if record is not None and file_path.exists():
+        require(record['url'] == csv_url, f'Source URL changed: {season_name}')
+        require(sha256_file(file_path) == record['sha256'],
+                f'Cached source changed: {file_path}. Restore the recorded snapshot.')
+        content = file_path.read_bytes()
+        print(f'Using verified cached source: {season_name}')
+    else:
+        try:
+            response = requests.get(csv_url, timeout=(10, 60))
+            response.raise_for_status()
+        except requests.RequestException as error:
+            raise RuntimeError(f'Cannot retrieve {season_name} from {csv_url}; '
+                               'no replacement data will be used.') from error
+        content = response.content
+        digest = hashlib.sha256(content).hexdigest()
+        if record is not None:
+            require(record['sha256'] == digest, f'Remote source changed: {season_name}')
+        if file_path.exists():
+            require(sha256_file(file_path) == digest,
+                    f'Untracked local source differs from remote: {file_path}')
+        # Validate the response before writing; an HTML error is not a CSV dataset.
+        candidate = pd.read_csv(BytesIO(content), low_memory=False)
+        require(set(required_columns).issubset(candidate.columns),
+                f'Unexpected source CSV schema: {season_name}')
+        file_path.write_bytes(content)
+        if record is None:
+            source_manifest['sources'][season_name] = {
+                'url': csv_url, 'file': file_name, 'sha256': digest,
+                'retrieved_at_utc': datetime.now(timezone.utc).isoformat(),
+                'last_modified': response.headers.get('Last-Modified'),
+                'etag': response.headers.get('ETag'), 'bytes': len(content),
+            }
+        print(f'Downloaded and pinned source: {season_name}')
+    frame = pd.read_csv(BytesIO(content), low_memory=False)
+    frame.columns = [str(column).strip() for column in frame.columns]
+    require(frame.columns.is_unique, f'Duplicate column names in {season_name}')
+    require(set(required_columns).issubset(frame.columns),
+            f'Missing required source columns in {season_name}')
+    # Consolidate blocks before adding Season (avoids original fragmentation warning).
+    frame = frame.copy()
+    frame['Season'] = season_name
+    all_frames.append(frame)
+
+source_manifest_path.write_text(json.dumps(source_manifest, indent=2), encoding='utf-8')
+combined_df = pd.concat(all_frames, ignore_index=True).copy()
+print('Collected shape:', combined_df.shape)
+print(combined_df['Season'].value_counts().sort_index().to_string())
+
+# Original cell 5
+# Fail before sampling if source records are invalid; do not silently remove matches.
+parsed_dates = parse_match_date(combined_df['Date'])
+require(parsed_dates.notna().all(), 'Unparseable match dates in source data.')
+require((parsed_dates <= REVIEW_AS_OF).all(), 'Results dated after the review date.')
+require(combined_df['FTR'].isin(['H', 'D', 'A']).all(), 'Invalid/missing FTR.')
+require(combined_df['Div'].eq('E0').all(), 'Non-Premier-League division found.')
+for column in ['HomeTeam', 'AwayTeam']:
+    names = combined_df[column].astype('string')
+    require((names.notna() & names.str.strip().ne('')).all(), f'Missing {column}.')
+    require(names.eq(names.str.strip()).all(), f'Untrimmed team names in {column}.')
+require(combined_df['HomeTeam'].ne(combined_df['AwayTeam']).all(), 'Self-fixture found.')
+goals = combined_df[['FTHG', 'FTAG']].apply(pd.to_numeric, errors='coerce')
+require((np.isfinite(goals) & goals.ge(0) & goals.mod(1).eq(0)).all().all(),
+        'Goals must be finite, non-negative integers.')
+expected_result = np.where(goals['FTHG'] > goals['FTAG'], 'H',
+                           np.where(goals['FTHG'] < goals['FTAG'], 'A', 'D'))
+require(np.array_equal(expected_result, combined_df['FTR']), 'FTR contradicts goal scores.')
+match_stat_columns = ['FTHG', 'FTAG', 'HTHG', 'HTAG', 'HS', 'AS', 'HST', 'AST',
+                      'HF', 'AF', 'HC', 'AC', 'HY', 'AY', 'HR', 'AR']
+match_stats = combined_df[match_stat_columns]
+require((np.isfinite(match_stats) & match_stats.ge(0) & match_stats.mod(1).eq(0)).all().all(),
+        'Missing, negative or fractional match statistics in source.')
+require((combined_df['HTHG'] <= combined_df['FTHG']).all() and
+        (combined_df['HTAG'] <= combined_df['FTAG']).all(), 'Half-time goals exceed full-time goals.')
+halftime_result = np.where(combined_df['HTHG'] > combined_df['HTAG'], 'H',
+                           np.where(combined_df['HTHG'] < combined_df['HTAG'], 'A', 'D'))
+require(np.array_equal(halftime_result, combined_df['HTR']), 'HTR contradicts half-time scores.')
+shot_anomaly_mask = (combined_df['HST'] > combined_df['HS']) | (combined_df['AST'] > combined_df['AS'])
+shot_anomalies = combined_df.loc[shot_anomaly_mask, KEY_COLUMNS + ['HS', 'AS', 'HST', 'AST']].copy()
+shot_anomalies.to_csv(data_dir / 'source_statistic_anomalies.csv', index=False)
+print('Source shot-statistic inconsistencies (retained, excluded from model inputs):', len(shot_anomalies))
+if not shot_anomalies.empty:
+    print(shot_anomalies.to_string(index=False))
+require(not combined_df.duplicated().any(), 'Exact duplicate source records.')
+require(not combined_df.duplicated(KEY_COLUMNS).any(), 'Duplicate source match keys.')
+for season_name, season in combined_df.groupby('Season', sort=True):
+    year = int(season_name[:4])
+    dates = parsed_dates.loc[season.index]
+    require(dates.between(f'{year}-08-01', f'{year + 1}-07-31').all(),
+            f'Dates outside the labelled season: {season_name}')
+    require(len(season) == 380, f'Expected complete 380-match season: {season_name}')
+    require(season['HomeTeam'].nunique() == season['AwayTeam'].nunique() == 20,
+            f'Expected 20 teams: {season_name}')
+    require(season['HomeTeam'].value_counts().eq(19).all() and
+            season['AwayTeam'].value_counts().eq(19).all(),
+            f'Incomplete home/away schedule: {season_name}')
+    require(not season.duplicated(['HomeTeam', 'AwayTeam']).any(),
+            f'Duplicate ordered fixture in season: {season_name}')
+    print(season_name, 'matches:', len(season), 'date range:',
+          dates.min().date(), 'to', dates.max().date())
+
+combined_df.to_csv(combined_path, index=False)
+source_missing = combined_df.isna().sum()
+source_missing.rename('missing_count').to_csv(data_dir / 'source_missing_values.csv')
+print('Source target counts:', combined_df['FTR'].value_counts().to_dict())
+print('Source exact/key duplicates: 0 / 0; invalid dates/results/goals: 0')
+print('Source columns containing missing values:', int(source_missing.gt(0).sum()))
+print('Missing bookmaker columns are retained in original data, excluded from model inputs.')
+print('Saved validated combined dataset:', combined_path)
+
+# Original cell 7
+original_df = pd.read_csv(combined_path, low_memory=False)
+sample_index, _ = train_test_split(
+    original_df.index, train_size=0.75, stratify=original_df['FTR'],
+    random_state=STUDENT_ID,
+)
+repeated_index, _ = train_test_split(
+    original_df.index, train_size=0.75, stratify=original_df['FTR'],
+    random_state=STUDENT_ID,
+)
+require(np.array_equal(sample_index, repeated_index), 'Non-reproducible selection.')
+personalised_df = original_df.loc[sample_index].copy()
+require(len(personalised_df) >= 1000, 'Personalised dataset must contain at least 1000 matches.')
+require(personalised_df['FTR'].isin(['H', 'D', 'A']).all(), 'Invalid sample outcomes.')
+personalised_df.to_csv(personalised_path, index=False)
+pd.testing.assert_frame_equal(
+    pd.read_csv(personalised_path, low_memory=False).reset_index(drop=True),
+    personalised_df.reset_index(drop=True), check_dtype=False,
+)
+previous_index, _ = train_test_split(
+    original_df.index, train_size=0.75, stratify=original_df['FTR'], random_state=2301228,
+)
+sample_manifest = {
+    'student_id': str(STUDENT_ID), 'random_seed': STUDENT_ID,
+    'method': 'sklearn.model_selection.train_test_split', 'train_size': 0.75,
+    'stratify': 'FTR', 'source_sha256': sha256_file(combined_path),
+    'source_indices_in_sample_order': [int(index) for index in sample_index],
+    'sample_sha256': sha256_file(personalised_path), 'rows': len(personalised_df),
+    'incorrect_original_seed': 2301228,
+    'overlap_with_incorrect_seed': len(set(sample_index) & set(previous_index)),
+    'environment': environment,
+}
+(processed_dir / 'sample_manifest.json').write_text(
+    json.dumps(sample_manifest, indent=2), encoding='utf-8')
+print('Original shape:', original_df.shape, 'personalised shape:', personalised_df.shape)
+print('Target distribution:', personalised_df['FTR'].value_counts().sort_index().to_dict())
+print('Repeated selection: identical indices, values and ordering.')
+print('Overlap with incorrect original seed:', sample_manifest['overlap_with_incorrect_seed'])
+print('Saved unchanged raw personalised sample:', personalised_path)
+
+# Original cell 9
+from pathlib import Path
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+personalised_path = processed_dir / 'premier_league_personalised.csv'
+personalised_df = pd.read_csv(personalised_path, low_memory=False)
+
+print('Dataset overview')
+print('Rows:', personalised_df.shape[0])
+print('Columns:', personalised_df.shape[1])
+print('\nFirst 10 rows:')
+print(personalised_df[['Season'] + personalised_df.columns[:24].tolist()].head(10).to_string(index=False))
+print('\nColumn names and data types:')
+print(personalised_df.dtypes.to_string())
+
+numerical_columns = personalised_df.select_dtypes(include=['number']).columns.tolist()
+categorical_columns = personalised_df.select_dtypes(exclude=['number']).columns.tolist()
+print('\nNumerical columns:')
+print(numerical_columns[:20])
+print('\nCategorical columns:')
+print(categorical_columns[:20])
+print('\nDescriptive statistics:')
+print(personalised_df[['Season'] + personalised_df.columns[:24].tolist()].describe(include='all').to_string())
+
+# Missing values
+missing_count = personalised_df.isna().sum().sort_values(ascending=False)
+missing_percent = (personalised_df.isna().mean() * 100).sort_values(ascending=False)
+print('\nColumns with the most missing values:')
+print(missing_count.head(20).to_string())
+print('\nMissing-value percentages (top 20):')
+print(missing_percent.head(20).to_string())
+
+plt.figure(figsize=(10, 6))
+missing_percent.head(15).plot(kind='bar')
+plt.title('Top 15 columns with missing values')
+plt.ylabel('Missing %')
+plt.xticks(rotation=45, ha='right')
+plt.tight_layout()
+plt.show()
+
+empty_string_count = {}
+for col in personalised_df.select_dtypes(include=['object', 'string']).columns:
+    empty_count = (personalised_df[col].astype(str).str.strip() == '').sum()
+    if empty_count > 0:
+        empty_string_count[col] = int(empty_count)
+print('\nEmpty string values found:')
+print(empty_string_count)
+
+# Duplicate records
+exact_duplicates = personalised_df.duplicated().sum()
+match_key_duplicates = personalised_df.duplicated(subset=['Season', 'Date', 'HomeTeam', 'AwayTeam'], keep=False).sum()
+print('\nExact duplicate rows:', exact_duplicates)
+print('Potential duplicate matches by Season-Date-HomeTeam-AwayTeam:', match_key_duplicates)
+
+# Match outcome analysis
+result_counts = personalised_df['FTR'].value_counts().sort_index()
+result_percent = personalised_df['FTR'].value_counts(normalize=True).sort_index() * 100
+print('\nMatch outcome counts:')
+print(result_counts)
+print('\nMatch outcome percentages:')
+print(result_percent.round(2))
+
+plt.figure(figsize=(6, 4))
+sns.countplot(data=personalised_df, x='FTR', order=['H', 'D', 'A'], hue='FTR', palette='Set2', legend=False)
+plt.title('Match outcome distribution')
+plt.xlabel('Full-time result')
+plt.ylabel('Matches')
+plt.tight_layout()
+plt.show()
+
+# Football statistics
+home_average = personalised_df['FTHG'].mean()
+away_average = personalised_df['FTAG'].mean()
+print('\nAverage home goals:', round(home_average, 3))
+print('Average away goals:', round(away_average, 3))
+
+fig, axes = plt.subplots(2, 2, figsize=(12, 8))
+
+sns.histplot(personalised_df['FTHG'], bins=range(0, int(personalised_df['FTHG'].max()) + 2), ax=axes[0, 0])
+axes[0, 0].set_title('Full-time home goals')
+axes[0, 0].set_xlabel('Goals')
+axes[0, 0].set_ylabel('Matches')
+
+sns.histplot(personalised_df['FTAG'], bins=range(0, int(personalised_df['FTAG'].max()) + 2), ax=axes[0, 1])
+axes[0, 1].set_title('Full-time away goals')
+axes[0, 1].set_xlabel('Goals')
+axes[0, 1].set_ylabel('Matches')
+
+match_goals = personalised_df['FTHG'] + personalised_df['FTAG']
+sns.histplot(match_goals, bins=range(0, int(match_goals.max()) + 2), ax=axes[1, 0])
+axes[1, 0].set_title('Total goals per match')
+axes[1, 0].set_xlabel('Goals in match')
+axes[1, 0].set_ylabel('Matches')
+
+season_counts = personalised_df['Season'].value_counts().sort_index()
+season_counts.plot(kind='bar', ax=axes[1, 1])
+axes[1, 1].set_title('Matches per season')
+axes[1, 1].set_xlabel('Season')
+axes[1, 1].set_ylabel('Matches')
+plt.tight_layout()
+plt.show()
+
+season_outcome = pd.crosstab(personalised_df['Season'], personalised_df['FTR'], normalize='index').sort_index()
+season_outcome = season_outcome.reindex(columns=['H', 'D', 'A'])
+season_outcome.plot(kind='bar', stacked=True, figsize=(10, 5))
+plt.title('Home win, draw and away win percentages by season')
+plt.xlabel('Season')
+plt.ylabel('Proportion')
+plt.tight_layout()
+plt.show()
+
+# Outlier investigation
+print('\nGoal summary statistics:')
+print(personalised_df[['FTHG', 'FTAG']].describe().to_string())
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+sns.boxplot(x=personalised_df['FTHG'], ax=axes[0])
+axes[0].set_title('Home goals outlier check')
+axes[0].set_xlabel('Home goals')
+sns.boxplot(x=personalised_df['FTAG'], ax=axes[1])
+axes[1].set_title('Away goals outlier check')
+axes[1].set_xlabel('Away goals')
+plt.tight_layout()
+plt.show()
+
+# Data leakage investigation
+post_match_keywords = ['FTHG', 'FTAG', 'HTHG', 'HTAG', 'HTR', 'HS', 'AS', 'HST', 'AST', 'HC', 'AC', 'HY', 'AY', 'HR', 'AR', 'HF', 'AF']
+post_match_columns = [col for col in personalised_df.columns if col in post_match_keywords]
+print('\nPost-match statistics to review as potential leakage:')
+print(post_match_columns[:50])
+print('Count:', len(post_match_columns))
+
+betting_odds_keywords = ['B365', 'PS', 'Bb', 'WH', 'VC', 'IW', 'BW', 'BF', '1XB', 'BMGM', 'BV', 'CL', 'LB', 'Max', 'Avg', 'P>', 'P<', 'PC>', 'PC<', 'PAH', 'PCAH', 'AHh', 'AHCh']
+betting_odds_columns = [col for col in personalised_df.columns if any(keyword in col for keyword in betting_odds_keywords)]
+print('\nPre-match betting odds columns (not post-match stats, but still leakage-sensitive):')
+print(betting_odds_columns[:50])
+print('Count:', len(betting_odds_columns))
+
+safe_pre_match_candidates = ['Date', 'Season', 'HomeTeam', 'AwayTeam', 'Div']
+safe_pre_match_candidates = [col for col in safe_pre_match_candidates if col in personalised_df.columns]
+print('\nExamples of columns that are naturally pre-match and safe to consider at this stage:')
+print(safe_pre_match_candidates)
+print('Other post-match statistics are kept for EDA review only and should be handled carefully during model development.')
+print('Betting odds are pre-match market data, not post-match statistics, but they are still best treated carefully to avoid leakage or market-information bias in later modelling.')
+print('\nImportant note: FTR is the target and is not used as a feature.')
+
+# Original cell 11
+historical_columns = [
+    'home_last5_points', 'away_last5_points',
+    'home_last5_wins', 'away_last5_wins',
+    'home_last5_avg_goals_scored', 'away_last5_avg_goals_scored',
+    'home_last5_avg_goals_conceded', 'away_last5_avg_goals_conceded',
+]
+
+def calculate_team_form(team_name, match_date, team_history):
+    prior_matches = team_history[
+        (team_history['Team'] == team_name) & (team_history['Date'] < match_date)
+    ].tail(5)
+    if prior_matches.empty:
+        return 0.0, 0, 0.0, 0.0
+    return (float(prior_matches['Points'].sum()), int(prior_matches['Win'].sum()),
+            float(prior_matches['GoalsFor'].mean()),
+            float(prior_matches['GoalsAgainst'].mean()))
+
+def build_historical_features(history):
+    history = history.copy()
+    history['Date'] = parse_match_date(history['Date'])
+    require(history['Date'].notna().all(), 'Invalid dates in history.')
+    require(not history.duplicated(KEY_COLUMNS).any(), 'Duplicate history keys.')
+    require(history['FTR'].isin(['H', 'D', 'A']).all(), 'Invalid history outcomes.')
+    require(history[['FTHG', 'FTAG']].notna().all().all(), 'Missing historical goals.')
+    team_history_rows = []
+    for match in history.itertuples(index=False):
+        home_points = 3 if match.FTR == 'H' else 1 if match.FTR == 'D' else 0
+        away_points = 3 if match.FTR == 'A' else 1 if match.FTR == 'D' else 0
+        team_history_rows.extend([
+            {'Team': match.HomeTeam, 'Date': match.Date, 'GoalsFor': match.FTHG,
+             'GoalsAgainst': match.FTAG, 'Points': home_points, 'Win': int(match.FTR == 'H')},
+            {'Team': match.AwayTeam, 'Date': match.Date, 'GoalsFor': match.FTAG,
+             'GoalsAgainst': match.FTHG, 'Points': away_points, 'Win': int(match.FTR == 'A')},
+        ])
+    team_history = pd.DataFrame(team_history_rows).sort_values(
+        ['Team', 'Date'], kind='mergesort').reset_index(drop=True)
+    feature_rows = []
+    for match in history[KEY_COLUMNS].itertuples(index=False):
+        values = {'Season': match.Season, 'Date': match.Date,
+                  'HomeTeam': match.HomeTeam, 'AwayTeam': match.AwayTeam}
+        for side, team in [('home', match.HomeTeam), ('away', match.AwayTeam)]:
+            points, wins, scored, conceded = calculate_team_form(team, match.Date, team_history)
+            values.update({f'{side}_last5_points': points, f'{side}_last5_wins': wins,
+                           f'{side}_last5_avg_goals_scored': scored,
+                           f'{side}_last5_avg_goals_conceded': conceded})
+        feature_rows.append(values)
+    return pd.DataFrame(feature_rows)[KEY_COLUMNS + historical_columns]
+
+original_df = pd.read_csv(combined_path, low_memory=False)
+raw_sample = pd.read_csv(personalised_path, low_memory=False)
+require(sha256_file(personalised_path) == sample_manifest['sample_sha256'],
+        'Personalised raw sample changed after selection.')
+history_features = build_historical_features(original_df)
+history_export = history_features.copy()
+history_export['Date'] = history_export['Date'].dt.strftime('%d/%m/%Y')
+history_export.to_csv(processed_dir / 'premier_league_history_features.csv', index=False)
+personalised_df = raw_sample.copy()
+personalised_df['Date'] = parse_match_date(personalised_df['Date'])
+personalised_df = personalised_df.merge(
+    history_features, on=KEY_COLUMNS, how='left', sort=False,
+    validate='one_to_one', indicator=True,
+)
+require(personalised_df['_merge'].eq('both').all(), 'Unmatched historical feature keys.')
+personalised_df = personalised_df.drop(columns='_merge')
+require(personalised_df[historical_columns].notna().all().all(), 'Missing form features.')
+require(np.isfinite(personalised_df[historical_columns]).all().all(), 'Non-finite form values.')
+personalised_df['Date'] = personalised_df['Date'].dt.strftime('%d/%m/%Y')
+pd.testing.assert_frame_equal(personalised_df[raw_sample.columns], raw_sample, check_dtype=False)
+personalised_df.to_csv(enriched_path, index=False)
+print('Enriched sample shape:', personalised_df.shape)
+print(personalised_df[KEY_COLUMNS + historical_columns].head(10).to_string(index=False))
+# Explicitly sort by a named column; never pass the datetime Series as sort_values(by=...).
+sorted_sample = personalised_df.assign(Date_dt=parse_match_date(personalised_df['Date']))
+print('Earliest sampled match:', sorted_sample.sort_values('Date_dt').iloc[0][KEY_COLUMNS].to_dict())
+print('Raw sample unchanged; enriched dataset saved separately:', enriched_path)
+
+# Original cell 13
+personalised_df = pd.read_csv(enriched_path, low_memory=False)
+working_df = personalised_df.copy()
+working_df['Date'] = parse_match_date(working_df['Date'])
+require(working_df['Date'].notna().all(), 'Invalid dates before cleaning.')
+require(working_df['FTR'].isin(['H', 'D', 'A']).all(), 'Invalid targets before cleaning.')
+require(not working_df.duplicated(KEY_COLUMNS).any(), 'Duplicate sample keys before cleaning.')
+times = working_df['Time'].astype('string').str.strip().replace('', pd.NA)
+valid_time = times.str.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d').fillna(False)
+require((times.isna() | valid_time).all(), 'Malformed non-missing kickoff time.')
+working_df['Time'] = times
+working_df['kickoff_hour'] = pd.to_numeric(times.str.split(':').str[0], errors='coerce')
+working_df['match_month'] = working_df['Date'].dt.month
+working_df['match_day_of_week'] = working_df['Date'].dt.dayofweek
+historical_features = historical_columns.copy()
+selected_features = [
+    'Season', 'Date', 'HomeTeam', 'AwayTeam', 'Time', 'Div', 'Referee',
+    'match_month', 'match_day_of_week', 'kickoff_hour',
+] + historical_features
+num_features = ['match_month', 'match_day_of_week', 'kickoff_hour'] + historical_features
+cat_features = ['Season', 'HomeTeam', 'AwayTeam', 'Time', 'Div', 'Referee']
+model_features = num_features + cat_features
+feature_df = working_df[selected_features + ['FTR']].copy()
+for column in cat_features:
+    # np.nan is understood consistently by SimpleImputer across pandas versions.
+    values = feature_df[column].astype('string').str.strip().replace('', pd.NA)
+    feature_df[column] = values.astype(object).where(values.notna(), np.nan)
+preprocessor = ColumnTransformer(
+    transformers=[
+        ('num', Pipeline([
+            ('imputer', SimpleImputer(strategy='median', keep_empty_features=True)),
+            ('scaler', StandardScaler()),
+        ]), num_features),
+        ('cat', Pipeline([
+            ('imputer', SimpleImputer(strategy='most_frequent', keep_empty_features=True)),
+            ('encoder', OneHotEncoder(handle_unknown='ignore')),
+        ]), cat_features),
+    ], remainder='drop',
+)
+preprocessing_config = {
+    'student_id': str(STUDENT_ID), 'random_seed': STUDENT_ID,
+    'sampling': {'method': 'train_test_split', 'train_size': 0.75, 'stratify': 'FTR'},
+    'selected_features': selected_features, 'model_features': model_features,
+    'metadata_columns': ['Date'], 'target': 'FTR', 'target_labels': ['H', 'D', 'A'],
+    'numeric_features': num_features, 'categorical_features': cat_features,
+    'historical_features': historical_features,
+    'imputation_strategy': {'numeric': 'median', 'categorical': 'most_frequent',
+                            'keep_empty_features': True},
+    'scaling': {'applied_to': num_features, 'method': 'StandardScaler', 'status': 'planned_unfitted'},
+    'encoding': {'categorical_method': 'OneHotEncoder', 'applied_to': cat_features,
+                 'handle_unknown': 'ignore', 'notes': 'Fit only within each training fold.'},
+    'pipeline_status': 'unfitted', 'csv_values': 'unscaled and unencoded',
+    'historical_policy': {
+        'source': 'full original five-season EPL history', 'window': 5,
+        'eligibility': 'historical match Date strictly less than current match Date',
+        'same_day': 'excluded', 'season_reset': False,
+        'partial_history': 'use available 1-4 prior matches',
+        'no_history': 'zero for all four form statistics',
+        'prediction_protocol': 'rolling pre-match; prior observed evaluation outcomes may update later form',
+    },
+    'outlier_treatment': 'Retain valid football outliers; no data-fitted clipping.',
+    'recommended_split': {'test_season': '2025/26', 'development_seasons': list(season_map)[:-1],
+                          'validation': 'expanding chronological folds with whole-date groups'},
+    'paths': {'raw_sample': str(personalised_path.relative_to(PROJECT_DIR).as_posix()),
+              'enriched_sample': str(enriched_path.relative_to(PROJECT_DIR).as_posix()),
+              'cleaned': str(cleaned_path.relative_to(PROJECT_DIR).as_posix())},
+    'notes': 'Date is split metadata, not a transformer input. Pipeline remains unfitted in Milestone 1.',
+    'leakage_guardrails': [
+        'FTR and current-match goals/statistics/odds are excluded from model inputs.',
+        'Historical features use only earlier dates and never same-day/current/future results.',
+        'Fit learned preprocessing only inside training folds; preserve the latest season for final evaluation.',
+    ],
+}
+config_path.write_text(json.dumps(preprocessing_config, indent=2), encoding='utf-8')
+cleaned_df = feature_df.copy()
+cleaned_df['Date'] = cleaned_df['Date'].dt.strftime('%d/%m/%Y')
+cleaned_df.to_csv(cleaned_path, index=False)
+print('Shape before cleaning:', personalised_df.shape, 'after:', cleaned_df.shape)
+print('Exported columns:', cleaned_df.columns.tolist())
+print('Missing selected values:', cleaned_df.isna().sum().to_dict())
+print('Valid outliers retained; no rows removed or learned transforms fitted.')
+print('Saved cleaned dataset:', cleaned_path)
+print('Saved unfitted preprocessing specification:', config_path)
+
+# Original cell 14
+# Milestone 1 preprocessing demonstration, not supervised model training.
+# Use only the first development season for fitting; later matches are transformed only.
+preprocessing_check_train = cleaned_df.loc[cleaned_df['Season'] == '2021/22'].copy()
+preprocessing_check_validation = cleaned_df.loc[cleaned_df['Season'] == '2022/23'].copy()
+require(parse_match_date(preprocessing_check_train['Date']).max() <
+        parse_match_date(preprocessing_check_validation['Date']).min(),
+        'Preprocessing diagnostic must respect chronology.')
+diagnostic_preprocessor = clone(preprocessor)
+diagnostic_train_matrix = diagnostic_preprocessor.fit_transform(preprocessing_check_train)
+diagnostic_validation_matrix = diagnostic_preprocessor.transform(preprocessing_check_validation)
+require(diagnostic_train_matrix.shape[1] == diagnostic_validation_matrix.shape[1],
+        'Encoded feature counts differ between train and validation.')
+for matrix in [diagnostic_train_matrix, diagnostic_validation_matrix]:
+    values = matrix.data if hasattr(matrix, 'toarray') else matrix
+    require(np.isfinite(values).all(), 'Non-finite transformed values.')
+numeric_pipeline = diagnostic_preprocessor.named_transformers_['num']
+np.testing.assert_allclose(numeric_pipeline['imputer'].statistics_,
+                           preprocessing_check_train[num_features].median(), atol=1e-12)
+np.testing.assert_allclose(numeric_pipeline['scaler'].mean_,
+                           preprocessing_check_train[num_features].mean(), atol=1e-12)
+numeric_transformed = numeric_pipeline.transform(preprocessing_check_train[num_features])
+np.testing.assert_allclose(numeric_transformed.mean(axis=0), 0, atol=1e-12)
+for column, categories in zip(cat_features,
+                              diagnostic_preprocessor.named_transformers_['cat']['encoder'].categories_):
+    require(set(categories) == set(preprocessing_check_train[column]),
+            f'Encoder learned categories outside training data: {column}')
+diagnostic_names = diagnostic_preprocessor.get_feature_names_out()
+require(all(f'num__{column}' in diagnostic_names for column in historical_features),
+        'Historical features missing from transformed output.')
+print('Applied median/mode imputation, StandardScaler and OneHotEncoder on a training-only clone.')
+print('2021/22 diagnostic training shape:', diagnostic_train_matrix.shape)
+print('2022/23 transformed-only validation shape:', diagnostic_validation_matrix.shape)
+print('Numeric training means are zero within tolerance; unseen categories handled successfully.')
+print('No full-data fit, final-test fit or supervised model training was performed.')
+# Discard fitted diagnostic objects; the reusable preprocessor is still unfitted.
+del diagnostic_preprocessor, numeric_pipeline, diagnostic_train_matrix, diagnostic_validation_matrix
+
+# Original cell 16
+saved_raw = pd.read_csv(personalised_path, low_memory=False)
+saved_enriched = pd.read_csv(enriched_path, low_memory=False)
+saved_cleaned = pd.read_csv(cleaned_path, low_memory=False)
+saved_config = json.loads(config_path.read_text(encoding='utf-8'))
+require(sha256_file(personalised_path) == sample_manifest['sample_sha256'], 'Raw sample modified.')
+require(len(saved_raw) == len(saved_enriched) == len(saved_cleaned) >= 1000, 'Row count changed.')
+pd.testing.assert_frame_equal(saved_raw, saved_enriched[saved_raw.columns], check_dtype=False)
+pd.testing.assert_frame_equal(saved_raw[KEY_COLUMNS + ['FTR']],
+                              saved_cleaned[KEY_COLUMNS + ['FTR']], check_dtype=False)
+require(saved_cleaned.columns.tolist() == saved_config['selected_features'] + ['FTR'],
+        'Export/config feature mismatch.')
+require(set(saved_config['model_features']) == set(num_features + cat_features), 'Model input mismatch.')
+require(set(selected_features) == set(model_features + ['Date']), 'Unexplained feature drop.')
+require(not saved_cleaned.duplicated(KEY_COLUMNS).any(), 'Duplicate cleaned matches.')
+require(saved_cleaned['FTR'].isin(['H', 'D', 'A']).all(), 'Invalid cleaned targets.')
+require(np.isfinite(saved_cleaned[num_features]).all().all(), 'Missing/non-finite numeric exports.')
+pd.testing.assert_frame_equal(saved_enriched[historical_features],
+                              saved_cleaned[historical_features], check_dtype=False)
+require(saved_cleaned[historical_features].ge(0).all().all(), 'Negative form values.')
+for side in ['home', 'away']:
+    require(saved_cleaned[f'{side}_last5_points'].between(0, 15).all(), 'Invalid last5 points.')
+    require(saved_cleaned[f'{side}_last5_wins'].between(0, 5).all(), 'Invalid last5 wins.')
+    require((saved_cleaned[f'{side}_last5_points'] >=
+             3 * saved_cleaned[f'{side}_last5_wins']).all(), 'Points/wins mismatch.')
+forbidden_inputs = {'FTR', 'FTHG', 'FTAG', 'HTHG', 'HTAG', 'HTR', 'HS', 'AS',
+                    'HST', 'AST', 'HF', 'AF', 'HC', 'AC', 'HY', 'AY', 'HR', 'AR'}
+require(not (set(model_features) & forbidden_inputs), 'Post-match model inputs.')
+try:
+    check_is_fitted(preprocessor)
+except NotFittedError:
+    print('Preprocessor is confirmed unfitted.')
+else:
+    raise AssertionError('Preprocessor was fitted prematurely.')
+require(saved_config['pipeline_status'] == 'unfitted', 'Config pipeline status mismatch.')
+for name, transformer, columns in preprocessor.transformers:
+    require(not hasattr(transformer, 'n_features_in_'), f'Prematurely fitted {name} pipeline.')
+    for step_name, step in transformer.steps:
+        require(not hasattr(step, 'n_features_in_'), f'Prematurely fitted {name}/{step_name}.')
+artifact_paths = [combined_path, personalised_path, enriched_path, cleaned_path, config_path,
+                  processed_dir / 'premier_league_history_features.csv']
+artifact_manifest = {str(path.relative_to(PROJECT_DIR).as_posix()): sha256_file(path)
+                     for path in artifact_paths}
+(processed_dir / 'artifact_manifest.json').write_text(
+    json.dumps(artifact_manifest, indent=2), encoding='utf-8')
+print('All persisted-data assertions passed.')
+print('Original / raw sample / enriched / cleaned shapes:',
+      original_df.shape, saved_raw.shape, saved_enriched.shape, saved_cleaned.shape)
+print('Eight intended historical features are present in both enriched and cleaned CSVs.')
+print('Final class counts:', saved_cleaned['FTR'].value_counts().sort_index().to_dict())
+print('Technical Milestone 1 checks passed; consult the independent verification report.')

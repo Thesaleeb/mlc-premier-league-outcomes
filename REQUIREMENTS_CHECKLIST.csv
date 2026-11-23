@@ -1,0 +1,21 @@
+criterion,requirement,evidence,status
+1 Required components,Public implementation URL at beginning of report,GitHub repository and report first page,Private at student request; examiner-access requirement unresolved
+1 Required components,One final notebook with outputs,football_project.ipynb,executed 16 code cells
+1 Required components,Commented Python and reproducible paths,ai_baseline.py and preserved M2 modules,See PACKAGE_VERIFICATION.json outside the project folder
+1 Required components,Mandatory on-campus viva attendance,VIVA_GUIDE.txt,student must attend
+2 Problem framing,Real classification dataset above 1000 samples,data/original and data/processed,1425 personalised matches
+2 Problem framing,Student-ID personalisation,seed 202301228 and sample_manifest.json,preserved and verified
+2 Problem framing,EDA and preprocessing,notebook sections 1-4 and frozen source,preserved
+3 Implementation,Multiple supervised models and unsupervised method,M2 LR RF GB and K-Means experiment,preserved
+3 Implementation,Chronological CV and tuning,M2 predictions searches and selection,preserved
+4 AI critique,Actual generated baseline on same task,ai_interaction and ai_baseline.py,completed
+4 AI critique,Empirical comparison on personalised data,ai_results comparison and exact match-ID checks,completed
+4 AI critique,Errors assumptions and methodological limits,notebook critique and report evidence,completed factual analysis
+4 AI critique,Full genuine prompt and response log,Appendix C and ai_interaction,completed response artifact with context disclosure
+5 Presentation,Single PDF with report body <=2000 words,MLC_Final_Report_DRAFT.pdf,student must finalise own wording
+5 Presentation,Complete code as text in Appendix B,PDF Appendix B and source index,Complete selectable source text; APPENDIX_B_INDEX.json
+5 Presentation,Appropriate references and clear figures,PDF references and labelled plots,Rendered and visually reviewed; references included
+5 Presentation,Student own analysis required by brief,Student preference recorded; AI-assisted draft disclosed,student must review and write final analysis
+Submission,Dataset URLs and used datasets in repository,README.md and data directory,verify after push
+Submission,Demonstration video if module team requires one,Brief mentions both video and on-campus viva,student must confirm video arrangement
+Submission,Moodle upload and any late-submission arrangement,Not performed by this workflow,student action

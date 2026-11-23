@@ -1,0 +1,17 @@
+Milestone 2 final polish - 23 November 2026
+
+Report: retained the existing structure and most wording; shortened generic
+phrases, clarified the macro-F1 selection objective and retained limitations.
+All tables use the unchanged saved experiment artifacts. Existing chart artwork
+is preserved. References to notebook/evidence paths now match this package.
+
+Notebook: clarified review versus historical execution, simplified local display
+variable names, removed an unused CSV read and repeated editorial guidance, and
+embedded all 12 preserved historical source files as non-executing code blocks.
+Added a persistent fit/predict guard for review mode. No model logic was changed.
+
+The original workspace, prepared review ZIP, dataset, personalised membership,
+features, preprocessing, folds, searches, model selection, fitted models and
+recorded results are preserved. Fresh-kernel execution checks the review workflow;
+it does not reproduce model training or create new historical-test predictions.
+Milestone 3 was not developed or included as an unfinished checklist here.

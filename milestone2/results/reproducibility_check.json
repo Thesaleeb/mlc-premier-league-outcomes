@@ -1,0 +1,65 @@
+{
+  "success": true,
+  "fresh_kernel_runs_compared": 2,
+  "timing_policy": "Wall-clock timing values are excluded; scores, IDs, predictions and fitted statistics must match.",
+  "first_execution": {
+    "success": true,
+    "executed_code_cells": 11,
+    "embedded_figures": 1,
+    "elapsed_seconds": 35.57,
+    "errors": [],
+    "warnings": []
+  },
+  "second_execution": {
+    "success": true,
+    "executed_code_cells": 11,
+    "embedded_figures": 1,
+    "elapsed_seconds": 35.245,
+    "errors": [],
+    "warnings": []
+  },
+  "before_hashes": {
+    "cv_predictions.csv": "b5b89bf1194568600af1134d4dcfe905dfeaf8df7500efa1912f4cade069fdc5",
+    "cv_classification_report.csv": "51ec5fbff205145ace46dccc6d72738ad01048492e0018f388a1af1feeb44bcf",
+    "cv_confusion_matrices.json": "e5c5310ca171c13ff5c13751f6f9d65f14d455d757c09e0b458a2da6e9d34626",
+    "cv_confusion_matrices.png": "df250a235ed7a123dc6c4ab8c859e4ba05e9cd55e2103ebf858b168b047cc5ec",
+    "chronological_folds.csv": "2402ab880d096cdb7df9357b928c0ff60ea6602646bd0bc5419f1266993b9ec0",
+    "fold_membership.json": "7e2b691535939c6e21f2d6038faf62d9c90b2066a9163d97844dfa844dff2935",
+    "final_test_lock.json": "e128af524b13cfccbc34e5362dbb2f9efc90ade336a07bc7e10aebeaf0abe413",
+    "input_validation.json": "143fde681b70aa7e8c79c12ad8ee50bbd5e25d2f02e6c4338a866308e89d437b",
+    "preprocessing_fit_audit.json": "b865064c6c4c083ff98793026c7204a49395f761ea0c60e8d5c48b1f48fa99cd",
+    "search_spaces.json": "bca9b15be845137818c175033a10a8c546c77ffff4c7aeb8f7b291fc97af4f42",
+    "selected_model.json": "1f163dff887d5cc83081a99a0769108efc2d87afcfce4a5a10059c45a29fbe36",
+    "environment.json": "67c81f35a9c8164397819f682529a7fed3bb5941335d687b4f82433f306b41ba",
+    "development_model_comparison.csv (excluding timing columns)": "ded5280e57db89d1f2fe4dde9ea61d8969c61865a8dd704833f04b918b9b3f47",
+    "cv_fold_scores.csv (excluding timing columns)": "c0893bfb8acbbeaf6146677541006bfe6ea5698d8fd43cfb7af1d39f5bacecd4",
+    "hyperparameter_search_results.csv (excluding timing columns)": "4790b3175834d3cc0bd59b1f2dffade488db81c4e84b2f448149ea81002c0009",
+    "best_hyperparameters.json (excluding search_seconds)": "d8867ab4fd023ebed9f56295a6b5c63dbfc0715496d0e6c1ca2724b14b7f0c99",
+    "notebook code and Markdown": "64716a9888f728a72b28037d774bc000973735ab9bfcbaa38005b762179cc154"
+  },
+  "after_hashes": {
+    "cv_predictions.csv": "b5b89bf1194568600af1134d4dcfe905dfeaf8df7500efa1912f4cade069fdc5",
+    "cv_classification_report.csv": "51ec5fbff205145ace46dccc6d72738ad01048492e0018f388a1af1feeb44bcf",
+    "cv_confusion_matrices.json": "e5c5310ca171c13ff5c13751f6f9d65f14d455d757c09e0b458a2da6e9d34626",
+    "cv_confusion_matrices.png": "df250a235ed7a123dc6c4ab8c859e4ba05e9cd55e2103ebf858b168b047cc5ec",
+    "chronological_folds.csv": "2402ab880d096cdb7df9357b928c0ff60ea6602646bd0bc5419f1266993b9ec0",
+    "fold_membership.json": "7e2b691535939c6e21f2d6038faf62d9c90b2066a9163d97844dfa844dff2935",
+    "final_test_lock.json": "e128af524b13cfccbc34e5362dbb2f9efc90ade336a07bc7e10aebeaf0abe413",
+    "input_validation.json": "143fde681b70aa7e8c79c12ad8ee50bbd5e25d2f02e6c4338a866308e89d437b",
+    "preprocessing_fit_audit.json": "b865064c6c4c083ff98793026c7204a49395f761ea0c60e8d5c48b1f48fa99cd",
+    "search_spaces.json": "bca9b15be845137818c175033a10a8c546c77ffff4c7aeb8f7b291fc97af4f42",
+    "selected_model.json": "1f163dff887d5cc83081a99a0769108efc2d87afcfce4a5a10059c45a29fbe36",
+    "environment.json": "67c81f35a9c8164397819f682529a7fed3bb5941335d687b4f82433f306b41ba",
+    "development_model_comparison.csv (excluding timing columns)": "ded5280e57db89d1f2fe4dde9ea61d8969c61865a8dd704833f04b918b9b3f47",
+    "cv_fold_scores.csv (excluding timing columns)": "c0893bfb8acbbeaf6146677541006bfe6ea5698d8fd43cfb7af1d39f5bacecd4",
+    "hyperparameter_search_results.csv (excluding timing columns)": "4790b3175834d3cc0bd59b1f2dffade488db81c4e84b2f448149ea81002c0009",
+    "best_hyperparameters.json (excluding search_seconds)": "d8867ab4fd023ebed9f56295a6b5c63dbfc0715496d0e6c1ca2724b14b7f0c99",
+    "notebook code and Markdown": "64716a9888f728a72b28037d774bc000973735ab9bfcbaa38005b762179cc154"
+  },
+  "mismatched_artifacts": [],
+  "preservation": {
+    "checked_files": 62,
+    "unchanged": true
+  },
+  "final_test_evaluated": false
+}

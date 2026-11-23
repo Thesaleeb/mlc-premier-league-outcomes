@@ -1,0 +1,10 @@
+{
+  "pages": 100,
+  "body_pages": 4,
+  "body_words_conservative_pdf_extraction": 1489,
+  "body_words_source": 1444,
+  "source_files_in_appendix_b": 25,
+  "notebook_code_cells_in_appendix_b": 16,
+  "pdf_sha256": "0bc7f62dcf4e455479bc86fe2efe61ffd5c0461f85340df0eb6ef777501e026b",
+  "status": "AI-assisted review draft; student final authorship/analysis required"
+}

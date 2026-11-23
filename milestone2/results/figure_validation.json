@@ -1,0 +1,52 @@
+{
+  "development_cv_comparison": {
+    "png": "development_cv_comparison.png",
+    "pdf": "development_cv_comparison.pdf",
+    "png_dpi": 300,
+    "rendered_text_within_canvas": true,
+    "figsize_inches": [
+      11.5,
+      7.4
+    ]
+  },
+  "baseline_vs_tuned": {
+    "png": "baseline_vs_tuned.png",
+    "pdf": "baseline_vs_tuned.pdf",
+    "png_dpi": 300,
+    "rendered_text_within_canvas": true,
+    "figsize_inches": [
+      15.8,
+      5.4
+    ]
+  },
+  "model_comparison": {
+    "png": "model_comparison.png",
+    "pdf": "model_comparison.pdf",
+    "png_dpi": 300,
+    "rendered_text_within_canvas": true,
+    "figsize_inches": [
+      11.5,
+      6.4
+    ]
+  },
+  "final_confusion_matrices": {
+    "png": "final_confusion_matrices.png",
+    "pdf": "final_confusion_matrices.pdf",
+    "png_dpi": 300,
+    "rendered_text_within_canvas": true,
+    "figsize_inches": [
+      15.8,
+      5.8
+    ]
+  },
+  "per_class_f1": {
+    "png": "per_class_f1.png",
+    "pdf": "per_class_f1.pdf",
+    "png_dpi": 300,
+    "rendered_text_within_canvas": true,
+    "figsize_inches": [
+      11.5,
+      6.3
+    ]
+  }
+}

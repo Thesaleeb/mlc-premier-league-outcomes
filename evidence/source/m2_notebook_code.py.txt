@@ -1,0 +1,216 @@
+# Original cell 2
+from pathlib import Path
+import json
+import sys
+import warnings
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from IPython.display import display
+from sklearn.exceptions import ConvergenceWarning
+from sklearn.model_selection import ParameterGrid
+from sklearn.pipeline import Pipeline
+
+ROOT = Path.cwd().resolve()
+if not (ROOT / 'football_milestone1_verified.ipynb').is_file():
+    ROOT = ROOT.parent
+if not (ROOT / 'football_milestone1_verified.ipynb').is_file():
+    raise RuntimeError('Run from the MLC project or its milestone2 directory.')
+sys.path.insert(0, str(ROOT))
+from milestone2.experiment import (
+    LABELS, SEED, HISTORY, LIMITATIONS, load_inputs, build_folds, model_pipelines,
+    search_spaces, save_initial_artifacts, evaluate_candidate, tune_models,
+    make_preprocessor, assemble_results, plot_confusion, write_summary,
+    check_preservation, require, dates, json_write,
+)
+from milestone2.verify_results import verify_saved_artifacts
+
+# A convergence problem must stop the experiment, not silently produce a claimed result.
+warnings.filterwarnings('error', category=ConvergenceWarning)
+pd.set_option('display.max_columns', 20)
+pd.set_option('display.width', 160)
+RESULTS = ROOT / 'milestone2/results'
+print('Project:', ROOT)
+print('Student/random seed:', SEED, '| fixed class order:', LABELS)
+print('Pre-existing files:', check_preservation(ROOT))
+
+# Original cell 4
+inputs = load_inputs(ROOT)
+development = inputs.development
+config = inputs.config
+display(pd.Series(inputs.validation, name='Input validation'))
+print('Final test:', inputs.test_lock['season'], inputs.test_lock['rows'], inputs.test_lock['status'])
+print('Numerical predictors:', config['numeric_features'])
+print('Categorical predictors:', config['categorical_features'])
+print('Date is metadata only:', config['metadata_columns'])
+
+# Original cell 6
+folds, fold_table = build_folds(development)
+save_initial_artifacts(inputs, folds, fold_table, ROOT)
+display(fold_table)
+display(pd.crosstab(development['Season'], development['FTR']).reindex(columns=LABELS))
+print('Validation observations per candidate:', sum(len(valid) for _, valid in folds))
+
+# Original cell 8
+pipelines = model_pipelines(config)
+for name, pipeline in pipelines.items():
+    print(name, pipeline.named_steps['model'])
+display(pipelines['LogisticRegression'])
+
+# Original cell 10
+results = []
+for name, pipeline in pipelines.items():
+    result = evaluate_candidate(pipeline, name, 'default', development, folds, config)
+    results.append(result)
+    print(f'{name}: mean fold macro-F1 {result.comparison["mean_fold_f1_macro"]:.6f}')
+display(pd.concat([r.fold_metrics for r in results], ignore_index=True))
+
+# Original cell 12
+display(pd.DataFrame([
+    {'model': name, 'candidates': len(list(ParameterGrid(space))), 'search_space': json.dumps(space)}
+    for name, space in search_spaces().items()
+]))
+search_results, best = tune_models(pipelines, development, folds, config,
+    progress=lambda message: print(message, flush=True))
+search_results.to_csv(RESULTS / 'hyperparameter_search_results.csv', index=False)
+json_write(RESULTS / 'best_hyperparameters.json', best)
+display(pd.DataFrame([{'model': name, **record} for name, record in best.items()]))
+
+# Original cell 13
+for name, optimum in best.items():
+    tuned = pipelines[name].set_params(**optimum['params'])
+    result = evaluate_candidate(tuned, name, 'tuned', development, folds, config)
+    # Fresh fitted pipelines must reproduce all selected search fold macro-F1 scores.
+    np.testing.assert_allclose(result.fold_metrics['f1_macro'], optimum['fold_f1_macro'], atol=1e-12, rtol=0)
+    results.append(result)
+display(pd.concat([r.fold_metrics for r in results if r.variant == 'tuned'], ignore_index=True))
+
+# Original cell 15
+# Clone the reference model rather than the tuned pipeline mutated above.
+reference_lr = model_pipelines(config)['LogisticRegression'].named_steps['model']
+cluster_pipeline = Pipeline([
+    ('preprocess', make_preprocessor(config, clusters=True)), ('model', reference_lr),
+])
+cluster_result = evaluate_candidate(cluster_pipeline, 'LogisticRegression', 'kmeans_distances',
+                                    development, folds, config)
+results.append(cluster_result)
+lr_default = next(r for r in results if r.model == 'LogisticRegression' and r.variant == 'default')
+cluster_delta = cluster_result.comparison['mean_fold_f1_macro'] - lr_default.comparison['mean_fold_f1_macro']
+print(f'K-Means distance feature change in mean macro-F1: {cluster_delta:+.6f}')
+print('Measured development improvement.' if cluster_delta > 0 else 'No measured development improvement.')
+display(cluster_result.fold_metrics)
+
+# Original cell 17
+comparison, selected = assemble_results(results, search_results, best, ROOT)
+display(comparison)
+print('SELECTED USING DEVELOPMENT ONLY:')
+print(json.dumps(selected, indent=2))
+for name in best:
+    ref = comparison.loc[comparison['model'].eq(name) & comparison['variant'].eq('default')].iloc[0]
+    tuned = comparison.loc[comparison['model'].eq(name) & comparison['variant'].eq('tuned')].iloc[0]
+    delta = tuned['mean_fold_f1_macro'] - ref['mean_fold_f1_macro']
+    print(f'{name}: tuned minus reference mean macro-F1 = {delta:+.6f}')
+
+# Original cell 19
+class_report = pd.concat([r.class_metrics for r in results], ignore_index=True)
+display(class_report.loc[class_report['scope'].eq('pooled')].reset_index(drop=True))
+fig = plot_confusion(results, ROOT)
+plt.show()
+plt.close(fig)
+
+# Original cell 21
+write_summary(comparison, best, selected, fold_table, ROOT)
+verification = verify_saved_artifacts(ROOT)
+json_write(RESULTS / 'numerical_verification.json', verification)
+display(pd.Series(verification, name='Independent artifact checks'))
+print('All compulsory saved-artifact checks passed.')
+print('STOP: all 276 final-season matches remain locked; no final-test predictions or scores.')
+print('No final model has been refitted on all development matches.')
+
+# Original cell 24
+from pathlib import Path
+import json
+import sys
+import pandas as pd
+import matplotlib.pyplot as plt
+from IPython.display import display
+
+ROOT = Path.cwd().resolve()
+if not (ROOT / 'football_milestone1_verified.ipynb').is_file():
+    ROOT = ROOT.parent
+if not (ROOT / 'football_milestone1_verified.ipynb').is_file():
+    raise RuntimeError('Run from the MLC project or milestone2 directory.')
+sys.path.insert(0, str(ROOT))
+from milestone2.experiment import json_write
+from milestone2.final_gate import read_freeze, gate_development, MODEL_ORDER
+from milestone2.final_evaluation import (
+    fit_final_models, evaluate_holdout_once, input_diagnostics, save_metadata,
+)
+from milestone2.final_figures import generate_figures
+from milestone2.final_notes import write_final_notes
+from milestone2.verify_final import verify_final_artifacts
+
+RESULTS = ROOT / 'milestone2/results'
+frozen = read_freeze(ROOT)
+gate = gate_development(ROOT)
+print('Development gate passed:', gate['success'])
+print('Independent development form oracle:', gate['independent_historical_oracle'])
+print('Experiment frozen before evaluation at UTC:', frozen['frozen_at_utc'])
+print('Primary metric:', frozen['primary_metric'])
+print('Selected model remains:', frozen['selected_model']['model'])
+display(pd.DataFrame([
+    {'model': name, 'variant': record['variant'],
+     'frozen_parameters': json.dumps(record['all_classifier_parameters'], sort_keys=True)}
+    for name, record in frozen['models'].items()
+]))
+
+# Original cell 26
+final_models, fit_audits, fit_message = fit_final_models(ROOT)
+print(fit_message)
+display(pd.DataFrame([
+    {'model': name, 'training_rows': audit['training_rows'],
+     'test_rows_used_for_fit': audit['test_rows_used_for_fit'],
+     'transformed_columns': audit['transformed_columns'],
+     'training_only_statistics_verified': audit['training_only_statistics_verified']}
+    for name, audit in fit_audits.items()
+]))
+
+# Original cell 28
+metrics, final_predictions, per_class, final_matrices = evaluate_holdout_once(ROOT)
+display(metrics[['model', 'preselected_on_development', 'accuracy', 'f1_macro',
+                 'f1_weighted', 'log_loss', 'brier_multiclass']])
+display(per_class)
+# Full precision machine-readable printed evidence is checked against the saved CSVs.
+print('FINAL_METRICS_JSON=' + json.dumps(metrics.to_dict('records'), allow_nan=False))
+print('FINAL_PER_CLASS_JSON=' + json.dumps(per_class.to_dict('records'), allow_nan=False))
+json_write(RESULTS / 'notebook_final_tables.json', {
+    'metrics': metrics.to_dict('records'), 'per_class': per_class.to_dict('records'),
+})
+print('The development-selected model remains:', frozen['selected_model']['model'])
+
+# Original cell 30
+figures, figure_files = generate_figures(ROOT, metrics, per_class, final_matrices)
+for name, fig in figures.items():
+    print('Figure:', name)
+    display(fig)
+    plt.close(fig)
+print('Saved PNG and PDF files:', figure_files)
+
+# Original cell 32
+diagnostics = input_diagnostics(ROOT, final_models, final_predictions)
+analysis_comparison = write_final_notes(ROOT, metrics, per_class, diagnostics)
+metadata = save_metadata(ROOT, diagnostics, figure_files)
+display(analysis_comparison)
+display(pd.DataFrame(diagnostics['unseen_categorical_values']).T)
+print('Development counts:', diagnostics['development_class_counts'])
+print('Holdout counts:', diagnostics['test_class_counts'])
+print('Factual notes saved: milestone2/final_evaluation_summary.md')
+print('Exact configurations, environment, seeds and artifact paths saved: results/experiment_metadata.json')
+
+# Original cell 34
+verification = verify_final_artifacts(ROOT, check_notebook=False)
+json_write(RESULTS / 'final_verification.json', verification)
+display(pd.Series({key: value for key, value in verification.items()
+                   if key not in ['figures', 'archived_development_execution']}))
+print('All final artifact checks passed; external notebook-output verification follows kernel execution.')
+print('One planned holdout evaluation completed; no post-test model or hyperparameter changes.')

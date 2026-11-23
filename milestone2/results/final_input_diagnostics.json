@@ -1,0 +1,125 @@
+{
+  "development_class_counts": {
+    "H": 510,
+    "D": 268,
+    "A": 371
+  },
+  "test_class_counts": {
+    "H": 119,
+    "D": 73,
+    "A": 84
+  },
+  "unseen_categorical_values": {
+    "Season": {
+      "unseen_rows": 276,
+      "unseen_fraction": 1.0,
+      "unseen_values": [
+        "2025/26"
+      ]
+    },
+    "HomeTeam": {
+      "unseen_rows": 11,
+      "unseen_fraction": 0.03985507246376811,
+      "unseen_values": [
+        "Sunderland"
+      ]
+    },
+    "AwayTeam": {
+      "unseen_rows": 14,
+      "unseen_fraction": 0.050724637681159424,
+      "unseen_values": [
+        "Sunderland"
+      ]
+    },
+    "Time": {
+      "unseen_rows": 4,
+      "unseen_fraction": 0.014492753623188406,
+      "unseen_values": [
+        "14:05",
+        "15:15"
+      ]
+    },
+    "Div": {
+      "unseen_rows": 0,
+      "unseen_fraction": 0.0,
+      "unseen_values": []
+    },
+    "Referee": {
+      "unseen_rows": 8,
+      "unseen_fraction": 0.028985507246376812,
+      "unseen_values": [
+        "F Hallam",
+        "T Kirk"
+      ]
+    }
+  },
+  "numeric_mean_comparison": {
+    "match_month": {
+      "development_mean": 6.610095735422107,
+      "test_mean": 6.630434782608695,
+      "development_population_sd": 3.7682336392797344,
+      "mean_change_in_development_sd": 0.005397501623725321
+    },
+    "match_day_of_week": {
+      "development_mean": 4.508268059181897,
+      "test_mean": 4.543478260869565,
+      "development_population_sd": 1.7154322972470943,
+      "mean_change_in_development_sd": 0.020525556003681084
+    },
+    "kickoff_hour": {
+      "development_mean": 15.949521322889469,
+      "test_mean": 16.155797101449274,
+      "development_population_sd": 2.2944804995979644,
+      "mean_change_in_development_sd": 0.0899008636577858
+    },
+    "home_last5_points": {
+      "development_mean": 6.713664055700609,
+      "test_mean": 6.670289855072464,
+      "development_population_sd": 3.6456151128715066,
+      "mean_change_in_development_sd": -0.011897635730937349
+    },
+    "away_last5_points": {
+      "development_mean": 6.822454308093994,
+      "test_mean": 7.047101449275362,
+      "development_population_sd": 3.653363875336619,
+      "mean_change_in_development_sd": 0.06149049173500932
+    },
+    "home_last5_wins": {
+      "development_mean": 1.8546562228024368,
+      "test_mean": 1.786231884057971,
+      "development_population_sd": 1.28346503541581,
+      "mean_change_in_development_sd": -0.053312195390112914
+    },
+    "away_last5_wins": {
+      "development_mean": 1.8964316797214968,
+      "test_mean": 1.9021739130434783,
+      "development_population_sd": 1.280052276010013,
+      "mean_change_in_development_sd": 0.004485936574309493
+    },
+    "home_last5_avg_goals_scored": {
+      "development_mean": 1.4730200174064403,
+      "test_mean": 1.352536231884058,
+      "development_population_sd": 0.7219273182153789,
+      "mean_change_in_development_sd": -0.16689184975049992
+    },
+    "away_last5_avg_goals_scored": {
+      "development_mean": 1.4844792573252104,
+      "test_mean": 1.4371980676328502,
+      "development_population_sd": 0.7081555466094053,
+      "mean_change_in_development_sd": -0.06676667282878584
+    },
+    "home_last5_avg_goals_conceded": {
+      "development_mean": 1.4910211778357993,
+      "test_mean": 1.4021739130434783,
+      "development_population_sd": 0.6817292313208045,
+      "mean_change_in_development_sd": -0.13032632416272583
+    },
+    "away_last5_avg_goals_conceded": {
+      "development_mean": 1.4563678561067595,
+      "test_mean": 1.367391304347826,
+      "development_population_sd": 0.6833542544700714,
+      "mean_change_in_development_sd": -0.13020560152644847
+    }
+  },
+  "interpretation": "Descriptive diagnostics after the frozen evaluation; no feature/model changes follow."
+}

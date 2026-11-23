@@ -1,0 +1,91 @@
+{
+  "success": true,
+  "planned_holdout_evaluation_passes": 1,
+  "models": [
+    "Dummy",
+    "LogisticRegression",
+    "RandomForest",
+    "GradientBoosting"
+  ],
+  "test_matches_per_model": 276,
+  "prediction_rows_verified": 1104,
+  "per_class_rows_verified": 12,
+  "confusion_class_order": [
+    "H",
+    "D",
+    "A"
+  ],
+  "probability_metrics_independently_verified": true,
+  "maximum_classification_metric_error": 5.551115123125783e-17,
+  "all_final_preprocessing_fitted_on_development_only": true,
+  "frozen_model_choice_unchanged": true,
+  "development_preservation": {
+    "archived_files": 39,
+    "protected_development_files_unchanged": true,
+    "milestone1_unchanged": true
+  },
+  "archived_development_execution": {
+    "success": true,
+    "executed_code_cells": 11,
+    "embedded_figures": 1,
+    "elapsed_seconds": 35.245,
+    "errors": [],
+    "warnings": []
+  },
+  "figures": {
+    "development_cv_comparison": {
+      "png_shape": [
+        2290,
+        3520,
+        4
+      ],
+      "pdf_valid": true,
+      "dpi": 300
+    },
+    "baseline_vs_tuned": {
+      "png_shape": [
+        1690,
+        4810,
+        4
+      ],
+      "pdf_valid": true,
+      "dpi": 300
+    },
+    "model_comparison": {
+      "png_shape": [
+        1990,
+        3520,
+        4
+      ],
+      "pdf_valid": true,
+      "dpi": 300
+    },
+    "final_confusion_matrices": {
+      "png_shape": [
+        1620,
+        4573,
+        4
+      ],
+      "pdf_valid": true,
+      "dpi": 300
+    },
+    "per_class_f1": {
+      "png_shape": [
+        1960,
+        3520,
+        4
+      ],
+      "pdf_valid": true,
+      "dpi": 300
+    }
+  },
+  "new_cell_execution": {
+    "success": true,
+    "executed_new_cells": 6,
+    "embedded_figures": 5,
+    "session": "fresh kernel for final appendix; original development cells preserved with their prior outputs",
+    "printed_tables_match_csv": true,
+    "errors": [],
+    "warnings": []
+  }
+}

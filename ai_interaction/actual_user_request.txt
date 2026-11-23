@@ -1,0 +1,11 @@
+Finish Milestone 3 of my MLC project and give me the verified files ready to submit. Milestone 2 is complete. Use its results as the reference for comparison and keep its submission files intact.\
+\
+Read the assignment brief, marking rubric, and existing project files. Identify every Milestone 3 requirement, check what is already complete, and make the remaining changes directly in the project.\
+\
+Complete the AI baseline experiment, the comparison with my Milestone 2 work, and Appendix C as specified in the brief. Where the brief allows, use the same data split and metrics so the comparison is fair. Report the actual scores, explain where the approaches performed differently, and flag any differences in evaluation that affect the conclusions. Base Appendix C on the work actually carried out.\
+\
+Keep the Python simple enough for me to explain in a viva. Use descriptive names, straightforward logic, and short comments where a decision needs explaining. Write the notebook and any required report in natural, concise English that fits my existing work. Label each chart clearly and use specific results to explain what it shows.\
+\
+Before finishing, restart the kernel and run the Milestone 3 notebook from top to bottom. Fix any errors, verify that file paths work from the submission folder, and save the executed notebook. Check that the figures and scores in the written analysis match the final outputs.\
+\
+Check the finished files against every Milestone 3 rubric item and package them in the required submission format. Give me a clickable link to the exact file or files I should upload, followed by a short summary of what you completed, what you verified, and anything still unresolved.

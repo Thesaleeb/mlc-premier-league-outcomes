@@ -1,0 +1,218 @@
+"""Independent holdout arithmetic, boundaries, fits, notebook outputs and image checks."""
+from pathlib import Path
+import base64
+import io
+import json
+import sys
+
+import joblib
+import matplotlib.image as mpimg
+import nbformat
+import numpy as np
+import pandas as pd
+from sklearn.metrics import log_loss
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from milestone2.experiment import (LABELS, NUMERIC, CATEGORICAL, KEYS, dates, match_ids,
+    digest, require, json_write, load_inputs, check_preservation)
+from milestone2.final_gate import MODEL_ORDER, read_freeze, verify_development_preserved, archived_root
+from milestone2.verify_results import matrix_and_metrics, verify_notebook
+
+
+def verify_final_artifacts(root, check_notebook=True):
+    root = Path(root)
+    here, directory = root / 'milestone2', root / 'milestone2/results'
+    frozen = read_freeze(root)
+    preservation = verify_development_preserved(root)
+    historical_execution = verify_notebook(archived_root(root))
+    state = json.loads((directory / 'final_evaluation_state.json').read_text())
+    fits = json.loads((directory / 'final_fit_state.json').read_text())
+    require(state['status'] == fits['status'] == 'complete', 'Final fitting or evaluation did not complete.')
+    require(state['planned_evaluation_passes'] == 1 and state['selected_model_before_outcomes'] ==
+            state['selected_model_after_outcomes'] == frozen['selected_model']['model'] and
+            not state['parameters_changed_after_test'], 'Final model selection changed after testing.')
+    chronology = [frozen['frozen_at_utc'], fits['started_at_utc'], fits['completed_at_utc'],
+                  state['started_at_utc'], state['completed_at_utc']]
+    require(pd.to_datetime(chronology, utc=True).is_monotonic_increasing,
+            'Freeze/fitting/evaluation timestamps do not follow the required order.')
+    require(state['freeze_sha256'] == fits['freeze_sha256'] == digest(directory / 'experiment_freeze.json'),
+            'Freeze record changed after final model fitting.')
+    for name, expected in state['evidence_hashes'].items():
+        require(digest(directory / name) == expected, f'Final evidence hash mismatch: {name}.')
+    for name, expected in state['inference_source_hashes'].items():
+        require(digest(root / name) == expected, f'Inference code changed after opening holdout: {name}.')
+    require(digest(directory / 'final_preprocessing_audit.json') == fits['preprocessing_audit_sha256'],
+            'Final preprocessing audit changed.')
+    predictions = pd.read_csv(directory / 'final_test_predictions.csv')
+    metrics = pd.read_csv(directory / 'final_test_metrics.csv')
+    report = pd.read_csv(directory / 'final_classification_report.csv')
+    matrices = json.loads((directory / 'final_confusion_matrices.json').read_text())
+    audits = json.loads((directory / 'final_preprocessing_audit.json').read_text())
+    metadata = json.loads((directory / 'experiment_metadata.json').read_text())
+    diagnostics = json.loads((directory / 'final_input_diagnostics.json').read_text())
+    require(matrices['class_order'] == LABELS and matrices['rows'] == 'true' and matrices['columns'] == 'predicted',
+            'Confusion class order/direction changed.')
+    require(len(predictions) == 1104 and len(metrics) == 4 and len(report) == 12, 'Incomplete final tables.')
+    require(metrics['model'].tolist() == MODEL_ORDER and set(predictions['model']) == set(MODEL_ORDER),
+            'Model comparison does not match the predeclared set/order.')
+    require(not predictions.duplicated(['model', 'match_id']).any(), 'Duplicate final prediction records.')
+    cleaned = pd.read_csv(root / 'data/processed/premier_league_cleaned.csv')
+    cleaned['source_row'] = np.arange(len(cleaned))
+    test = cleaned.loc[cleaned['Season'].eq('2025/26')].copy()
+    test['_date'], test['match_id'] = dates(test), match_ids(test)
+    test = test.sort_values(['_date', 'HomeTeam', 'AwayTeam'], kind='stable').reset_index(drop=True)
+    dev = load_inputs(root).development
+    require(dates(dev).max() < dates(test).min(), 'Development/holdout temporal overlap.')
+    require(not set(predictions['match_id']) & set(dev['match_id']), 'Development matches appear in final predictions.')
+    maximum_error = 0.0
+    for name in MODEL_ORDER:
+        group = predictions.loc[predictions['model'].eq(name)].reset_index(drop=True)
+        require(group['match_id'].tolist() == test['match_id'].tolist() == frozen['test_match_ids'],
+                'Saved final match IDs/order differ from the locked sample.')
+        for column in KEYS + ['source_row']:
+            require(group[column].tolist() == test[column].tolist(), f'Final metadata mismatch: {column}.')
+        require(group['y_true'].tolist() == test['FTR'].tolist(), 'Final truth differs from source.')
+        require(group['variant'].eq(frozen['models'][name]['variant']).all(), 'Final model variant differs.')
+        matrix, expected, per_class = matrix_and_metrics(group['y_true'], group['y_pred'])
+        np.testing.assert_array_equal(matrix, matrices['matrices'][name])
+        row = metrics.loc[metrics['model'].eq(name)].iloc[0]
+        require(row.test_rows == 276 and bool(row.preselected_on_development) ==
+                (name == frozen['selected_model']['model']), 'Incorrect preselected-model marker or sample size.')
+        for key, value in expected.items():
+            error = abs(float(row[key]) - value)
+            maximum_error = max(maximum_error, error)
+            require(error < 1e-12, f'Final metric mismatch: {name}/{key}.')
+        class_rows = report.loc[report['model'].eq(name)].set_index('label').loc[LABELS]
+        for key, values in zip(['precision', 'recall', 'f1', 'support'], per_class):
+            np.testing.assert_allclose(class_rows[key], values, atol=1e-12, rtol=0)
+            np.testing.assert_allclose([row[f'{key}_{label}'] for label in LABELS], values, atol=1e-12, rtol=0)
+        probability = group[[f'p_{label}' for label in LABELS]].to_numpy()
+        require(np.isfinite(probability).all() and (probability >= 0).all() and (probability <= 1).all(),
+                'Invalid final probabilities.')
+        np.testing.assert_allclose(probability.sum(axis=1), 1, rtol=0, atol=1e-12)
+        # sklearn expects alphabetical classes for log loss, not the H,D,A display order.
+        order = [LABELS.index(label) for label in sorted(LABELS)]
+        independently_calculated_loss = log_loss(group['y_true'], probability[:, order], labels=sorted(LABELS))
+        require(abs(row.log_loss - independently_calculated_loss) < 1e-12, 'Probability log-loss class alignment mismatch.')
+        # Independent Brier calculation by explicit row/class loop (unscaled range 0..2).
+        brier = sum(sum((float(p) - float(label == actual))**2 for label, p in zip(LABELS, values))
+                    for actual, values in zip(group['y_true'], probability)) / len(group)
+        require(abs(row.brier_multiclass - brier) < 1e-12, 'Multiclass Brier calculation differs.')
+        model_file = here / fits['model_files'][name]['relative_path']
+        require(digest(model_file) == fits['model_files'][name]['sha256'], 'Fitted model hash mismatch.')
+        fitted = joblib.load(model_file)
+        require(fitted.named_steps['model'].get_params(deep=False) == frozen['models'][name]['all_classifier_parameters'],
+                'Final classifier parameters differ from frozen development settings.')
+        prep = fitted.named_steps['preprocess']
+        require(fitted.n_features_in_ == 17 and fitted.feature_names_in_.tolist() ==
+                frozen['preprocessing_configuration']['model_features'], 'Unexpected final model input columns.')
+        num = prep.named_transformers_['num']
+        require(int(num['scaler'].n_samples_seen_) == 1149, 'Scaler saw rows outside final development fit.')
+        for key, actual, expected_stat in [
+            ('medians', num['imputer'].statistics_, dev[NUMERIC].median()),
+            ('means', num['scaler'].mean_, dev[NUMERIC].mean()),
+            ('variances', num['scaler'].var_, dev[NUMERIC].var(ddof=0))]:
+            np.testing.assert_allclose(actual, expected_stat, rtol=0, atol=1e-12)
+        categorical = prep.named_transformers_['cat']
+        for column, learned, mode in zip(CATEGORICAL, categorical['encoder'].categories_,
+                                         categorical['imputer'].statistics_):
+            require(set(learned) == set(dev[column]), 'Encoder learned a test category.')
+            require(mode == dev[column].mode().iloc[0], 'Categorical imputer not fitted on development.')
+        require(audits[name]['training_rows'] == 1149 and audits[name]['test_rows_used_for_fit'] == 0,
+                'Final fit-scope audit is incorrect.')
+        np.testing.assert_allclose(audits[name]['numeric_scaler_means'], num['scaler'].mean_, atol=1e-12, rtol=0)
+        if name == 'Dummy':
+            require(group['y_pred'].eq(dev['FTR'].mode().iloc[0]).all(), 'Baseline differs from development majority.')
+    require(metadata['dataset_counts']['development'] == 1149 and metadata['dataset_counts']['holdout'] == 276 and
+            metadata['final_model_configurations'] == frozen['models'] and
+            metadata['freeze_sha256'] == digest(directory / 'experiment_freeze.json'), 'Experiment metadata mismatch.')
+    for name, expected in metadata['source_hashes'].items():
+        require(digest(root / name) == expected, f'Evaluation implementation changed after metadata: {name}.')
+    for label in LABELS:
+        require(diagnostics['development_class_counts'][label] == int(dev['FTR'].eq(label).sum()) and
+                diagnostics['test_class_counts'][label] == int(test['FTR'].eq(label).sum()), 'Class diagnostics differ.')
+    for column in CATEGORICAL:
+        expected_rows = int((~test[column].isin(dev[column].unique())).sum())
+        require(diagnostics['unseen_categorical_values'][column]['unseen_rows'] == expected_rows,
+                'Unseen-category diagnostic differs.')
+    # Comparison arithmetic is recomputed, including baseline margins and CV-to-test differences.
+    analysis = pd.read_csv(directory / 'final_analysis_comparison.csv').set_index('model')
+    cv = pd.read_csv(directory / 'development_model_comparison.csv')
+    dummy = metrics.set_index('model').loc['Dummy']
+    for name in MODEL_ORDER:
+        current = metrics.set_index('model').loc[name]
+        row = analysis.loc[name]
+        ref = cv.loc[cv['model'].eq(name) & cv['variant'].eq('default' if name == 'Dummy' else 'tuned')].iloc[0]
+        np.testing.assert_allclose([row.development_mean_macro_f1, row.development_pooled_macro_f1,
+            row.test_macro_f1, row.test_minus_mean_cv_macro_f1, row.test_macro_f1_minus_dummy,
+            row.test_accuracy_minus_dummy], [ref.mean_fold_f1_macro, ref.pooled_oof_f1_macro,
+            current.f1_macro, current.f1_macro-ref.mean_fold_f1_macro, current.f1_macro-dummy.f1_macro,
+            current.accuracy-dummy.accuracy], atol=1e-12, rtol=0)
+    image_checks = {}
+    validation = json.loads((directory / 'figure_validation.json').read_text())
+    for basename in ['development_cv_comparison', 'baseline_vs_tuned', 'model_comparison',
+                     'final_confusion_matrices', 'per_class_f1']:
+        image = mpimg.imread(directory / f'{basename}.png')
+        require(image.shape[0] >= 1000 and image.shape[1] >= 2000, f'Low resolution or invalid figure: {basename}.')
+        pdf = directory / f'{basename}.pdf'
+        require(pdf.read_bytes().startswith(b'%PDF') and validation[basename]['rendered_text_within_canvas'],
+                f'Figure/PDF layout validation failed: {basename}.')
+        image_checks[basename] = {'png_shape': list(image.shape), 'pdf_valid': True, 'dpi': 300}
+    exported = json.loads((directory / 'notebook_final_tables.json').read_text())
+    pd.testing.assert_frame_equal(pd.DataFrame(exported['metrics']), metrics, check_exact=False, atol=1e-12, rtol=0)
+    pd.testing.assert_frame_equal(pd.DataFrame(exported['per_class']), report, check_exact=False, atol=1e-12, rtol=0)
+    result = {'success': True, 'planned_holdout_evaluation_passes': 1, 'models': MODEL_ORDER,
+        'test_matches_per_model': 276, 'prediction_rows_verified': 1104, 'per_class_rows_verified': 12,
+        'confusion_class_order': LABELS, 'probability_metrics_independently_verified': True,
+        'maximum_classification_metric_error': maximum_error,
+        'all_final_preprocessing_fitted_on_development_only': True,
+        'frozen_model_choice_unchanged': True, 'development_preservation': preservation,
+        'archived_development_execution': historical_execution, 'figures': image_checks}
+    if check_notebook:
+        result['new_cell_execution'] = verify_final_notebook(root, metrics, report)
+    return result
+
+
+def verify_final_notebook(root, metrics, report):
+    here = Path(root) / 'milestone2'
+    notebook_path = here / 'football_milestone2.ipynb'
+    notebook = nbformat.read(notebook_path, as_version=4)
+    nbformat.validate(notebook)
+    original = nbformat.read(archived_root(root) / 'milestone2/football_milestone2.ipynb', as_version=4)
+    current_by_id = {c.id: c for c in notebook.cells}
+    for cell in original.cells:
+        # Preserve original development code, Markdown and all its saved numerical outputs.
+        require(current_by_id[cell.id] == cell, 'An original development notebook cell changed.')
+    code = [c for c in notebook.cells if c.cell_type == 'code' and c.metadata.get('phase') == 'final_evaluation']
+    require(len(code) == 6 and [c.execution_count for c in code] == list(range(1, 7)),
+            'New evaluation cells did not execute sequentially in their own fresh kernel.')
+    require(all(c.outputs for c in code) and not any(o.output_type == 'error' for c in code for o in c.outputs),
+            'Missing/error outputs in new evaluation cells.')
+    status = json.loads((here / 'results/final_execution_summary.json').read_text())
+    require(status['success'] and status['notebook_sha256'] == digest(notebook_path) and
+            not status['stderr'] and not status['runner_warnings'], 'Final kernel execution failed or evidence is stale.')
+    stream = '\n'.join(o.text for c in code for o in c.outputs if o.output_type == 'stream')
+    for prefix, expected in [('FINAL_METRICS_JSON=', metrics), ('FINAL_PER_CLASS_JSON=', report)]:
+        lines = [line[len(prefix):] for line in stream.splitlines() if line.startswith(prefix)]
+        require(len(lines) == 1, f'Missing/duplicated printed notebook evidence: {prefix}.')
+        actual = pd.DataFrame(json.loads(lines[0]))
+        pd.testing.assert_frame_equal(actual, expected, check_exact=False, atol=1e-12, rtol=0)
+    embedded = 0
+    for c in code:
+        for output in c.outputs:
+            if 'image/png' in output.get('data', {}):
+                mpimg.imread(io.BytesIO(base64.b64decode(output.data['image/png'])), format='png')
+                embedded += 1
+    require(embedded == 5 and status['embedded_png_figures'] == 5, 'Notebook must contain all five valid final charts.')
+    for name in json.loads((here / 'results/experiment_metadata.json').read_text())['artifacts']:
+        require((Path(root) / name).is_file(), f'Missing advertised artifact: {name}.')
+    return {'success': True, 'executed_new_cells': 6, 'embedded_figures': embedded,
+            'session': 'fresh kernel for final appendix; original development cells preserved with their prior outputs',
+            'printed_tables_match_csv': True, 'errors': [], 'warnings': []}
+
+
+if __name__ == '__main__':
+    verified = verify_final_artifacts(ROOT)
+    json_write(ROOT / 'milestone2/results/final_verification.json', verified)
+    print(json.dumps(verified, indent=2))

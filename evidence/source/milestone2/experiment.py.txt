@@ -1,0 +1,637 @@
+"""Reproducible Milestone 2 development only, using immutable Milestone 1 inputs.
+
+This module deliberately exposes no final-test prediction/evaluation function.
+All estimator entry points validate the development boundary before fitting.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import hashlib
+import importlib.metadata
+import json
+import platform
+from time import perf_counter
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from sklearn.base import clone
+from sklearn.cluster import KMeans
+from sklearn.compose import ColumnTransformer
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, confusion_matrix,
+                             f1_score, make_scorer, precision_recall_fscore_support)
+from sklearn.model_selection import GridSearchCV, ParameterGrid
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from threadpoolctl import threadpool_limits
+
+SEED = 202301228
+LABELS = ['H', 'D', 'A']
+KEYS = ['Season', 'Date', 'HomeTeam', 'AwayTeam']
+SEASONS = ['2021/22', '2022/23', '2023/24', '2024/25']
+SEASON_COUNTS = {'2021/22': 280, '2022/23': 302, '2023/24': 280, '2024/25': 287,
+                 '2025/26': 276}
+HISTORY = ['home_last5_points', 'away_last5_points', 'home_last5_wins',
+           'away_last5_wins', 'home_last5_avg_goals_scored',
+           'away_last5_avg_goals_scored', 'home_last5_avg_goals_conceded',
+           'away_last5_avg_goals_conceded']
+NUMERIC = ['match_month', 'match_day_of_week', 'kickoff_hour'] + HISTORY
+CATEGORICAL = ['Season', 'HomeTeam', 'AwayTeam', 'Time', 'Div', 'Referee']
+EXPORTED = ['Season', 'Date', 'HomeTeam', 'AwayTeam', 'Time', 'Div', 'Referee'] + NUMERIC
+METRICS = ['accuracy', 'f1_macro', 'f1_weighted']
+
+
+def require(condition, message):
+    """Explicit exceptions stay enabled even if Python runs with -O."""
+    if not bool(condition):
+        raise ValueError(message)
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def json_write(path, value):
+    Path(path).write_text(json.dumps(value, indent=2, allow_nan=False), encoding='utf-8')
+
+
+def dates(frame):
+    parsed = pd.to_datetime(frame['Date'], format='%d/%m/%Y', errors='coerce')
+    require(parsed.notna().all(), 'Invalid Date: expected explicit day-first dd/mm/YYYY.')
+    return parsed
+
+
+def match_ids(frame):
+    # Full key, canonical JSON and SHA-256 avoid ambiguous separator-based identifiers.
+    return frame[KEYS].apply(lambda row: hashlib.sha256(
+        json.dumps(row.tolist(), ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    ).hexdigest(), axis=1)
+
+
+def check_preservation(root):
+    path = Path(root) / 'milestone2/milestone1_preservation_manifest.json'
+    recorded = json.loads(path.read_text(encoding='utf-8'))
+    changed = [name for name, expected in recorded.items()
+               if not (Path(root) / name).is_file() or digest(Path(root) / name) != expected]
+    require(not changed, f'Pre-existing Milestone 1 files changed: {changed}')
+    return {'checked_files': len(recorded), 'unchanged': True}
+
+
+def validate_config(config):
+    expected = {
+        'student_id': str(SEED), 'random_seed': SEED,
+        'sampling': {'method': 'train_test_split', 'train_size': 0.75, 'stratify': 'FTR'},
+        'selected_features': EXPORTED, 'model_features': NUMERIC + CATEGORICAL,
+        'metadata_columns': ['Date'], 'target': 'FTR', 'target_labels': LABELS,
+        'numeric_features': NUMERIC, 'categorical_features': CATEGORICAL,
+        'historical_features': HISTORY,
+        'imputation_strategy': {'numeric': 'median', 'categorical': 'most_frequent',
+                                'keep_empty_features': True},
+        'pipeline_status': 'unfitted', 'csv_values': 'unscaled and unencoded',
+        'historical_policy': {
+            'source': 'full original five-season EPL history', 'window': 5,
+            'eligibility': 'historical match Date strictly less than current match Date',
+            'same_day': 'excluded', 'season_reset': False,
+            'partial_history': 'use available 1-4 prior matches',
+            'no_history': 'zero for all four form statistics',
+            'prediction_protocol': 'rolling pre-match; prior observed evaluation outcomes may update later form',
+        },
+    }
+    for name, value in expected.items():
+        require(config.get(name) == value, f'Configuration mismatch: {name}. No data repair attempted.')
+    require(config.get('scaling', {}).get('method') == 'StandardScaler' and
+            config['scaling'].get('applied_to') == NUMERIC and
+            config['scaling'].get('status') == 'planned_unfitted',
+            'Configuration mismatch: scaling.')
+    encoding = config.get('encoding', {})
+    require(encoding.get('categorical_method') == 'OneHotEncoder' and
+            encoding.get('handle_unknown') == 'ignore' and
+            encoding.get('applied_to') == CATEGORICAL, 'Configuration mismatch: encoding.')
+    split = config.get('recommended_split', {})
+    require(split.get('development_seasons') == SEASONS and
+            split.get('test_season') == '2025/26' and
+            split.get('validation') == 'expanding chronological folds with whole-date groups',
+            'Configuration mismatch: recommended_split.')
+    require(config.get('paths') == {
+        'raw_sample': 'data/processed/premier_league_personalised.csv',
+        'enriched_sample': 'data/processed/premier_league_personalised_features.csv',
+        'cleaned': 'data/processed/premier_league_cleaned.csv'}, 'Configuration mismatch: paths.')
+
+
+def validate_frames(raw, cleaned, config):
+    """Integrity checks may inspect holdout labels for agreement, never performance."""
+    validate_config(config)
+    require(len(raw) == 1425, f'Expected 1,425 personalised rows, found {len(raw)}.')
+    require(cleaned.shape == (1425, 19), f'Expected cleaned shape (1425, 19), found {cleaned.shape}.')
+    require(cleaned.columns.tolist() == config['selected_features'] + ['FTR'],
+            'Cleaned columns/order mismatch with configuration.')
+    require(cleaned.columns.is_unique and raw.columns.is_unique, 'Duplicate column names.')
+    require(set(KEYS + ['FTR']).issubset(raw), 'Raw personalised match keys/target missing.')
+    require(not cleaned.isna().any().any(), 'Missing values in verified cleaned export.')
+    for name in cleaned.select_dtypes(include=['object', 'string']).columns:
+        require(cleaned[name].str.strip().ne('').all(), f'Empty strings in {name}.')
+        require(cleaned[name].eq(cleaned[name].str.strip()).all(), f'Untrimmed strings in {name}.')
+    for name, frame in [('cleaned', cleaned), ('personalised', raw)]:
+        require(not frame[KEYS + ['FTR']].isna().any().any(), f'Missing core fields in {name}.')
+        require(not frame.duplicated(KEYS).any(), f'Duplicate match keys in {name}.')
+        require(not frame.duplicated().any(), f'Duplicate records in {name}.')
+        require(frame['FTR'].isin(LABELS).all(), f'Invalid FTR labels in {name}.')
+        require(frame['HomeTeam'].ne(frame['AwayTeam']).all(), f'Self-fixture in {name}.')
+        parsed = dates(frame)
+        for season, group in frame.groupby('Season'):
+            require(season in SEASON_COUNTS, f'Unexpected season: {season}.')
+            year = int(season[:4])
+            require(parsed.loc[group.index].between(f'{year}-08-01', f'{year+1}-07-31').all(),
+                    f'Dates do not agree with season {season}.')
+        require(frame['Season'].value_counts().to_dict() == SEASON_COUNTS,
+                f'Unexpected season membership/counts in {name}.')
+    require(raw[KEYS + ['FTR']].reset_index(drop=True).equals(
+        cleaned[KEYS + ['FTR']].reset_index(drop=True)), 'Raw/cleaned match membership, order or target mismatch.')
+    require(all(pd.api.types.is_numeric_dtype(cleaned[c]) for c in NUMERIC),
+            'All numeric predictors, including eight historical features, must be numerical.')
+    require(np.isfinite(cleaned[NUMERIC].to_numpy()).all(), 'Non-finite numeric/historical values.')
+    require(cleaned[HISTORY].ge(0).all().all(), 'Negative historical form values.')
+    for side in ['home', 'away']:
+        points = cleaned[f'{side}_last5_points']
+        wins = cleaned[f'{side}_last5_wins']
+        require(points.between(0, 15).all() and wins.between(0, 5).all(), 'Invalid last-five bounds.')
+        require(points.mod(1).eq(0).all() and wins.mod(1).eq(0).all(), 'Fractional form sums.')
+        draws = points - 3 * wins
+        require(draws.ge(0).all() and (wins + draws).le(5).all(), 'Inconsistent form points/wins.')
+    parsed = dates(cleaned)
+    require(np.array_equal(parsed.dt.month, cleaned['match_month']) and
+            np.array_equal(parsed.dt.dayofweek, cleaned['match_day_of_week']),
+            'Calendar features disagree with Date.')
+    require(cleaned['Time'].str.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d').all(), 'Invalid Time.')
+    require(np.array_equal(cleaned['Time'].str[:2].astype(int), cleaned['kickoff_hour']),
+            'kickoff_hour disagrees with Time.')
+    require(cleaned['Div'].eq('E0').all(), 'Unexpected division.')
+    # Equality to the pinned enriched export is checked by load_inputs; no feature reconstruction.
+    return {'personalised_rows': len(raw), 'cleaned_shape': list(cleaned.shape),
+            'model_inputs': len(config['model_features']), 'historical_features': len(HISTORY),
+            'missing_cleaned_values': 0, 'duplicate_match_keys': 0, 'random_seed': SEED,
+            'season_counts': SEASON_COUNTS, 'holdout_label_use': 'integrity checks only'}
+
+
+@dataclass
+class Inputs:
+    development: pd.DataFrame
+    config: dict
+    validation: dict
+    test_lock: dict
+
+
+def load_inputs(root):
+    root = Path(root)
+    check_preservation(root)
+    processed = root / 'data/processed'
+    recorded = json.loads((processed / 'artifact_manifest.json').read_text(encoding='utf-8'))
+    for name, expected in recorded.items():
+        require((root / name).is_file() and digest(root / name) == expected,
+                f'Verified Milestone 1 artifact hash mismatch: {name}.')
+    config = json.loads((processed / 'preprocessing_config.json').read_text(encoding='utf-8'))
+    raw = pd.read_csv(processed / 'premier_league_personalised.csv', low_memory=False)
+    cleaned = pd.read_csv(processed / 'premier_league_cleaned.csv')
+    report = validate_frames(raw, cleaned, config)
+    sample = json.loads((processed / 'sample_manifest.json').read_text(encoding='utf-8'))
+    require(sample.get('random_seed') == SEED and sample.get('student_id') == str(SEED) and
+            sample.get('rows') == 1425 and sample.get('train_size') == 0.75 and
+            sample.get('stratify') == 'FTR' and
+            sample.get('method') == 'sklearn.model_selection.train_test_split',
+            'Personalisation manifest metadata mismatch.')
+    require(sample.get('sample_sha256') == digest(processed / 'premier_league_personalised.csv'),
+            'Personalisation sample hash mismatch.')
+    source_path = root / 'data/original/premier_league_combined.csv'
+    require(sample.get('source_sha256') == digest(source_path), 'Personalisation source hash mismatch.')
+    # Verify stored original row indices without drawing/replacing a sample or using test labels for selection.
+    source = pd.read_csv(source_path, low_memory=False)
+    indices = sample.get('source_indices_in_sample_order', [])
+    require(len(indices) == 1425 and len(set(indices)) == 1425 and
+            all(isinstance(i, int) and 0 <= i < len(source) for i in indices),
+            'Invalid recorded sample indices.')
+    require(source.iloc[indices][KEYS + ['FTR']].reset_index(drop=True).equals(raw[KEYS + ['FTR']]),
+            'Sample does not agree with recorded original row indices.')
+    enriched = pd.read_csv(processed / 'premier_league_personalised_features.csv', low_memory=False)
+    require(enriched[KEYS + HISTORY].equals(cleaned[KEYS + HISTORY]),
+            'Historical values disagree with verified enriched export.')
+    cleaned = cleaned.assign(_date=dates(cleaned), match_id=match_ids(cleaned),
+                             source_row=np.arange(len(cleaned)))
+    ordered = cleaned.sort_values(['_date', 'HomeTeam', 'AwayTeam'], kind='stable').reset_index(drop=True)
+    development = ordered.loc[ordered['Season'].isin(SEASONS)].reset_index(drop=True)
+    reserved = ordered.loc[ordered['Season'].eq('2025/26')]
+    require(len(development) == 1149 and len(reserved) == 276, 'Development/test count mismatch.')
+    require(development['_date'].max() < reserved['_date'].min(), 'Development overlaps final season.')
+    lock = {'season': '2025/26', 'rows': 276, 'status': 'locked; no predictions or scores',
+            'match_ids': reserved['match_id'].tolist(),
+            'cleaned_source_sha256': digest(processed / 'premier_league_cleaned.csv'),
+            'labels_returned_to_experiments': False}
+    # The returned object has NO final-test features or targets.
+    return Inputs(development, config, report, lock)
+
+
+def validate_development(development):
+    require(len(development) == 1149 and
+            development['Season'].value_counts().to_dict() == {s: SEASON_COUNTS[s] for s in SEASONS},
+            'Training/evaluation requires exactly the 1,149 development matches; final season forbidden.')
+    require(development.index.equals(pd.RangeIndex(len(development))), 'Development index must be positional.')
+    require(dates(development).is_monotonic_increasing, 'Development must be sorted by parsed Date.')
+    require(development['match_id'].is_unique, 'Development match IDs must be unique.')
+    require(set(development['FTR']) == set(LABELS), 'Development must contain H, D, A.')
+
+
+def build_folds(development):
+    validate_development(development)
+    parsed = dates(development)
+    folds, rows = [], []
+    for i, valid_season in enumerate(SEASONS[1:], start=1):
+        train_seasons = SEASONS[:i]
+        train = np.flatnonzero(development['Season'].isin(train_seasons))
+        valid = np.flatnonzero(development['Season'].eq(valid_season))
+        require(parsed.iloc[train].max() < parsed.iloc[valid].min(), f'Fold {i}: chronology violated.')
+        require(not set(parsed.iloc[train]) & set(parsed.iloc[valid]), f'Fold {i}: date split across partitions.')
+        require(not set(train) & set(valid), f'Fold {i}: overlapping rows.')
+        for name, index in [('train', train), ('validation', valid)]:
+            require(set(development.iloc[index]['FTR']) == set(LABELS), f'Fold {i}: missing {name} class.')
+            # Each selected date must include every development fixture on that date.
+            for when in parsed.iloc[index].unique():
+                require(set(np.flatnonzero(parsed.eq(when))).issubset(set(index)),
+                        f'Fold {i}: partial date group in {name}.')
+        folds.append((train, valid))
+        rows.append({'fold': i, 'train_seasons': ', '.join(train_seasons), 'validation_season': valid_season,
+                     'train_rows': len(train), 'validation_rows': len(valid),
+                     'train_start': str(parsed.iloc[train].min().date()),
+                     'train_end': str(parsed.iloc[train].max().date()),
+                     'validation_start': str(parsed.iloc[valid].min().date()),
+                     'validation_end': str(parsed.iloc[valid].max().date())})
+    require(sum(len(v) for _, v in folds) == 869, 'Expected 869 validation observations (initial 280 train only).')
+    return folds, pd.DataFrame(rows)
+
+
+def assert_exact_folds(development, folds):
+    expected, _ = build_folds(development)
+    require(len(folds) == 3 and all(np.array_equal(a, c) and np.array_equal(b, d)
+            for (a, b), (c, d) in zip(folds, expected)), 'Only the three specified season folds are allowed.')
+
+
+def make_preprocessor(config, clusters=False):
+    validate_config(config)
+    transformers = [
+        ('num', Pipeline([
+            ('imputer', SimpleImputer(strategy='median', keep_empty_features=True)),
+            ('scaler', StandardScaler()),
+        ]), config['numeric_features']),
+        ('cat', Pipeline([
+            ('imputer', SimpleImputer(strategy='most_frequent', keep_empty_features=True)),
+            ('encoder', OneHotEncoder(handle_unknown='ignore', sparse_output=False)),
+        ]), config['categorical_features']),
+    ]
+    if clusters:
+        # KMeans ignores y. Distances use only these eight historical predictors.
+        transformers.append(('form_clusters', Pipeline([
+            ('imputer', SimpleImputer(strategy='median', keep_empty_features=True)),
+            ('scaler', StandardScaler()),
+            ('kmeans', KMeans(n_clusters=3, n_init=20, random_state=SEED, algorithm='lloyd')),
+        ]), config['historical_features']))
+    # Dense encoding is small here (~100 columns) and works with all three classifiers.
+    return ColumnTransformer(transformers, remainder='drop', sparse_threshold=0)
+
+
+def model_pipelines(config):
+    models = {
+        'Dummy': DummyClassifier(strategy='most_frequent', random_state=SEED),
+        'LogisticRegression': LogisticRegression(solver='lbfgs', max_iter=3000,
+                                                tol=1e-6, random_state=SEED),
+        'RandomForest': RandomForestClassifier(n_estimators=100, max_depth=8,
+                                               min_samples_leaf=2, max_features='sqrt',
+                                               n_jobs=1, random_state=SEED),
+        'GradientBoosting': GradientBoostingClassifier(n_estimators=100, learning_rate=0.1,
+                                                       max_depth=3, min_samples_leaf=5,
+                                                       n_iter_no_change=None, random_state=SEED),
+    }
+    return {name: Pipeline([('preprocess', make_preprocessor(config)), ('model', model)])
+            for name, model in models.items()}
+
+
+def search_spaces():
+    return {
+        'LogisticRegression': {'model__C': [0.01, 0.1, 1.0, 10.0],
+                               'model__class_weight': [None, 'balanced']},
+        'RandomForest': {'model__n_estimators': [100, 200], 'model__max_depth': [4, 8],
+                         'model__min_samples_leaf': [2, 5], 'model__max_features': ['sqrt', 0.5]},
+        'GradientBoosting': {'model__learning_rate': [0.05, 0.1],
+                            'model__n_estimators': [60, 100], 'model__max_depth': [1, 3]},
+    }
+
+
+def scores(y_true, y_pred):
+    return {'accuracy': float(accuracy_score(y_true, y_pred)),
+            'f1_macro': float(f1_score(y_true, y_pred, labels=LABELS, average='macro', zero_division=0)),
+            'f1_weighted': float(f1_score(y_true, y_pred, labels=LABELS, average='weighted', zero_division=0))}
+
+
+def class_scores(y_true, y_pred):
+    precision, recall, f1, support = precision_recall_fscore_support(
+        y_true, y_pred, labels=LABELS, zero_division=0)
+    return [{'label': label, 'precision': float(p), 'recall': float(r), 'f1': float(f), 'support': int(n)}
+            for label, p, r, f, n in zip(LABELS, precision, recall, f1, support)]
+
+
+def preprocessing_audit(fitted, train, config):
+    prep = fitted.named_steps['preprocess']
+    num = prep.named_transformers_['num']
+    np.testing.assert_allclose(num['imputer'].statistics_, train[NUMERIC].median(), atol=1e-12)
+    np.testing.assert_allclose(num['scaler'].mean_, train[NUMERIC].mean(), atol=1e-12)
+    np.testing.assert_allclose(num['scaler'].var_, train[NUMERIC].var(ddof=0), atol=1e-12)
+    encoder = prep.named_transformers_['cat']['encoder']
+    for column, categories in zip(CATEGORICAL, encoder.categories_):
+        require(set(categories) == set(train[column]), f'Encoder vocabulary escaped training fold: {column}.')
+    names = prep.get_feature_names_out().tolist()
+    require(all('num__' + feature in names for feature in HISTORY), 'Missing transformed form feature.')
+    require(not any(name.endswith('__Date') or name.endswith('__FTR') for name in names),
+            'Date/target reached model preprocessing.')
+    audit = {'training_rows': len(train), 'transformed_columns': len(names),
+             'numeric_imputer_medians': num['imputer'].statistics_.tolist(),
+             'numeric_scaler_means': num['scaler'].mean_.tolist(),
+             'numeric_scaler_variances': num['scaler'].var_.tolist(),
+             'categorical_vocabularies': {name: values.tolist() for name, values in
+                                        zip(CATEGORICAL, encoder.categories_)},
+             'training_only_statistics_verified': True}
+    if 'form_clusters' in prep.named_transformers_:
+        branch = prep.named_transformers_['form_clusters']
+        np.testing.assert_allclose(branch['scaler'].mean_, train[HISTORY].mean(), atol=1e-12)
+        audit['cluster_centers_scaled_training_space'] = branch['kmeans'].cluster_centers_.tolist()
+        audit['cluster_inertia_training_only'] = float(branch['kmeans'].inertia_)
+    return audit
+
+
+@dataclass
+class CVResult:
+    model: str
+    variant: str
+    fold_metrics: pd.DataFrame
+    predictions: pd.DataFrame
+    class_metrics: pd.DataFrame
+    confusion: dict
+    audits: list
+    comparison: dict
+
+
+def evaluate_candidate(pipeline, model, variant, development, folds, config):
+    assert_exact_folds(development, folds)
+    require(pipeline.named_steps['preprocess'].transformers[0][2] == config['numeric_features'],
+            'Unexpected preprocessing inputs.')
+    X, y = development[config['model_features']], development['FTR']
+    fold_rows, predictions, reports, audits = [], [], [], []
+    matrices = {}
+    for fold, (train_idx, valid_idx) in enumerate(folds, start=1):
+        estimator = clone(pipeline)
+        start = perf_counter()
+        with threadpool_limits(limits=1):
+            estimator.fit(X.iloc[train_idx], y.iloc[train_idx])
+        fit_seconds = perf_counter() - start
+        start = perf_counter()
+        predicted = estimator.predict(X.iloc[valid_idx])
+        predict_seconds = perf_counter() - start
+        audit = preprocessing_audit(estimator, X.iloc[train_idx], config)
+        audit.update(model=model, variant=variant, fold=fold)
+        audits.append(audit)
+        true = y.iloc[valid_idx]
+        row = {'model': model, 'variant': variant, 'fold': fold,
+               'train_rows': len(train_idx), 'validation_rows': len(valid_idx),
+               **scores(true, predicted), 'fit_seconds': fit_seconds, 'predict_seconds': predict_seconds}
+        fold_rows.append(row)
+        record = development.iloc[valid_idx][['match_id', 'source_row'] + KEYS].copy()
+        record.insert(0, 'fold', fold)
+        record.insert(0, 'variant', variant)
+        record.insert(0, 'model', model)
+        record['y_true'], record['y_pred'] = true.to_numpy(), predicted
+        predictions.append(record)
+        reports.extend({'model': model, 'variant': variant, 'scope': 'fold', 'fold': fold, **r}
+                       for r in class_scores(true, predicted))
+        matrices[str(fold)] = confusion_matrix(true, predicted, labels=LABELS).tolist()
+    pred = pd.concat(predictions, ignore_index=True)
+    require(len(pred) == 869 and pred['match_id'].is_unique, 'Invalid out-of-fold prediction coverage.')
+    pooled = scores(pred['y_true'], pred['y_pred'])
+    matrices['pooled'] = confusion_matrix(pred['y_true'], pred['y_pred'], labels=LABELS).tolist()
+    reports.extend({'model': model, 'variant': variant, 'scope': 'pooled', 'fold': 0, **r}
+                   for r in class_scores(pred['y_true'], pred['y_pred']))
+    fold_df = pd.DataFrame(fold_rows)
+    comparison = {'model': model, 'variant': variant, 'folds': 3, 'oof_rows': len(pred),
+                  'selection_eligible': model != 'Dummy'}
+    for metric in METRICS:
+        comparison[f'mean_fold_{metric}'] = float(fold_df[metric].mean())
+        comparison[f'std_fold_{metric}'] = float(fold_df[metric].std(ddof=0))
+        comparison[f'pooled_oof_{metric}'] = pooled[metric]
+    comparison['total_fit_seconds'] = float(fold_df['fit_seconds'].sum())
+    return CVResult(model, variant, fold_df, pred, pd.DataFrame(reports), matrices, audits, comparison)
+
+
+def tune_models(pipelines, development, folds, config, progress=print):
+    assert_exact_folds(development, folds)
+    X, y = development[config['model_features']], development['FTR']
+    # Explicit pos_label=None avoids a binary positive-label default with string
+    # multiclass labels in sklearn 1.8; macro/weighted F1 have no positive class.
+    scorer = {'f1_macro': make_scorer(f1_score, labels=LABELS, average='macro', zero_division=0, pos_label=None),
+              'accuracy': 'accuracy',
+              'f1_weighted': make_scorer(f1_score, labels=LABELS, average='weighted', zero_division=0, pos_label=None)}
+    result_frames, selected = [], {}
+    for name, space in search_spaces().items():
+        progress(f'Searching {name}: {len(list(ParameterGrid(space)))} candidates x 3 chronological folds')
+        # No refit: no unnecessary full-development fit, and no final-test access.
+        search = GridSearchCV(clone(pipelines[name]), space, scoring=scorer, refit=False,
+                              cv=folds, n_jobs=1, error_score='raise', return_train_score=False)
+        started = perf_counter()
+        with threadpool_limits(limits=1):
+            search.fit(X, y)
+        elapsed = perf_counter() - started
+        cv = pd.DataFrame(search.cv_results_)
+        require(np.isfinite(cv['mean_test_f1_macro']).all(), f'Non-finite search scores: {name}.')
+        best = int(np.argmax(cv['mean_test_f1_macro'].to_numpy()))
+        selected[name] = {
+            'params': search.cv_results_['params'][best],
+            'mean_cv_f1_macro': float(cv.iloc[best]['mean_test_f1_macro']),
+            'std_cv_f1_macro': float(cv.iloc[best]['std_test_f1_macro']),
+            'fold_f1_macro': [float(cv.iloc[best][f'split{i}_test_f1_macro']) for i in range(3)],
+            'candidate_index': best, 'search_seconds': elapsed,
+            'candidates': len(cv), 'fits': len(cv) * 3,
+        }
+        cv.insert(0, 'model', name)
+        cv.insert(1, 'candidate_index', np.arange(len(cv)))
+        cv['selected_by_macro_f1'] = cv['candidate_index'].eq(best)
+        cv['params_json'] = [json.dumps(p, sort_keys=True) for p in search.cv_results_['params']]
+        cv = cv.drop(columns=['params'])
+        # JSON params are authoritative; param__ columns remain convenient to inspect.
+        cv['search_elapsed_seconds'] = elapsed
+        result_frames.append(cv)
+        progress(f'{name}: selected mean macro-F1 {selected[name]["mean_cv_f1_macro"]:.6f}')
+    return pd.concat(result_frames, ignore_index=True), selected
+
+
+def save_initial_artifacts(inputs, folds, fold_table, root):
+    result_dir = Path(root) / 'milestone2/results'
+    result_dir.mkdir(exist_ok=True)
+    json_write(result_dir / 'input_validation.json', inputs.validation)
+    json_write(result_dir / 'final_test_lock.json', inputs.test_lock)
+    fold_table.to_csv(result_dir / 'chronological_folds.csv', index=False)
+    json_write(result_dir / 'fold_membership.json', [
+        {'fold': i, 'training_match_ids': inputs.development.iloc[t]['match_id'].tolist(),
+         'validation_match_ids': inputs.development.iloc[v]['match_id'].tolist()}
+        for i, (t, v) in enumerate(folds, start=1)])
+    json_write(result_dir / 'search_spaces.json', search_spaces())
+    json_write(result_dir / 'environment.json', {
+        'python': platform.python_version(), 'platform': platform.platform(),
+        'packages': {name: importlib.metadata.version(name) for name in
+                     ['numpy', 'pandas', 'scikit-learn', 'scipy', 'joblib', 'threadpoolctl',
+                      'matplotlib', 'nbformat', 'nbclient', 'ipykernel']},
+        'seed': SEED, 'estimator_and_search_jobs': 1, 'numeric_thread_limit': 1,
+        'selection_metric': 'unweighted mean of three validation-fold macro-F1 scores',
+        'tie_break': 'model then variant, lexicographic', 'search_refit': False,
+    })
+
+
+def assemble_results(results, search_results, best, root):
+    directory = Path(root) / 'milestone2/results'
+    comparison = pd.DataFrame([r.comparison for r in results])
+    baseline = comparison.loc[comparison['model'].eq('Dummy')].iloc[0]
+    comparison['delta_mean_macro_f1_vs_dummy'] = comparison['mean_fold_f1_macro'] - baseline['mean_fold_f1_macro']
+    comparison['rank_development_macro_f1'] = comparison['mean_fold_f1_macro'].rank(method='min', ascending=False).astype(int)
+    comparison = comparison.sort_values(['mean_fold_f1_macro', 'model', 'variant'],
+                                        ascending=[False, True, True], kind='stable').reset_index(drop=True)
+    eligible = comparison.loc[comparison['selection_eligible']]
+    chosen = eligible.iloc[0]
+    selected = {'model': chosen['model'], 'variant': chosen['variant'],
+                'metric': 'mean_fold_f1_macro', 'score': float(chosen['mean_fold_f1_macro']),
+                'tie_break': 'model then variant, lexicographic',
+                'parameters': (best[chosen['model']]['params'] if chosen['variant'] == 'tuned' else {}),
+                'final_test_evaluated': False, 'full_development_refit_performed': False}
+    comparison.to_csv(directory / 'development_model_comparison.csv', index=False)
+    search_results.to_csv(directory / 'hyperparameter_search_results.csv', index=False)
+    predictions = pd.concat([r.predictions for r in results], ignore_index=True)
+    predictions.to_csv(directory / 'cv_predictions.csv', index=False)
+    pd.concat([r.fold_metrics for r in results], ignore_index=True).to_csv(directory / 'cv_fold_scores.csv', index=False)
+    pd.concat([r.class_metrics for r in results], ignore_index=True).to_csv(directory / 'cv_classification_report.csv', index=False)
+    json_write(directory / 'best_hyperparameters.json', best)
+    json_write(directory / 'selected_model.json', selected)
+    json_write(directory / 'preprocessing_fit_audit.json', [audit for r in results for audit in r.audits])
+    json_write(directory / 'cv_confusion_matrices.json', {
+        'class_order': LABELS, 'rows': 'true', 'columns': 'predicted',
+        'candidates': {f'{r.model}/{r.variant}': r.confusion for r in results}})
+    # Recompute selected GridSearchCV results with fresh pipelines; predictions must agree in score.
+    for name, optimum in best.items():
+        r = next(r for r in results if r.model == name and r.variant == 'tuned')
+        np.testing.assert_allclose(r.fold_metrics['f1_macro'], optimum['fold_f1_macro'], atol=1e-12, rtol=0)
+    require(not set(predictions['match_id']) & set(json.loads(
+        (directory / 'final_test_lock.json').read_text())['match_ids']), 'Final test IDs found in predictions.')
+    json_write(directory / 'preservation_check.json', check_preservation(root))
+    return comparison, selected
+
+
+def plot_confusion(results, root):
+    fig, axes = plt.subplots(2, 4, figsize=(17, 8), constrained_layout=True)
+    for ax, result in zip(axes.flat, results):
+        matrix = np.asarray(result.confusion['pooled'])
+        ConfusionMatrixDisplay(matrix, display_labels=LABELS).plot(
+            ax=ax, colorbar=False, cmap='Blues', values_format='d')
+        ax.set_title(f'{result.model}\n{result.variant}; n={matrix.sum()}')
+        ax.set_xlabel('Predicted result')
+        ax.set_ylabel('True result')
+    fig.suptitle('Development validation predictions only: pooled confusion matrices (H, D, A)', fontsize=14)
+    fig.savefig(Path(root) / 'milestone2/results/cv_confusion_matrices.png', dpi=170)
+    return fig
+
+
+LIMITATIONS = """- Hyperparameters and model family are selected on the same three development folds. Selected scores are optimistic estimates, not nested-CV or independent final-test estimates. No statistical improvement claim or confidence interval is made from three dependent expanding folds.
+- The 869 pooled validation observations cover 2022/23-2024/25. The first 280 matches train Fold 1 and have no out-of-fold predictions. Equal-fold means differ from pooled nonlinear F1 scores; fold SD uses population ddof=0 and is descriptive, not a standard error.
+- Milestone 1 sampled 75% stratified by outcomes across all five seasons, including the holdout, and performed full-sample EDA. Preserve this required membership but acknowledge that the historical holdout is not completely unseen and the sampling is retrospective. Future-season external evaluation would be stronger.
+- Precomputed form follows rolling pre-match observation: earlier completed evaluation matches (including unsampled source matches) may update later form. Models and learned preprocessing remain frozen within a validation season. This is not a fixed-origin whole-season forecast.
+- Archived referees/kickoff times have no historical announcement snapshots; their pre-prediction availability needs confirmation for deployment. Season is an unseen categorical value each validation year and is encoded as all zeros under handle_unknown='ignore'; promoted teams/referees can also be unseen. Division is constant. These inherited choices are retained for fair continuity.
+- Form carries across seasons, can be stale for returning teams, and uses zero/partial history at cold starts. The preserved source shot-statistic anomaly is outside the predictors. This milestone does not revalidate live data, alter source snapshots or reconstruct form.
+- The K-Means experiment adds three Euclidean distances from eight scaled form measures. Three clusters are a fixed exploratory choice with no football-ground-truth interpretation; it is compared on the same folds and any selection adds development-set reuse. Cluster identities can change across folds; distance columns are fitted together with the classifier each time.
+- No model has been fitted to all 1,149 development matches, and no 2025/26 prediction, test metric or test-based decision is produced. The final evaluation remains a separate future step.
+"""
+
+
+def write_summary(comparison, best, selected, folds, root):
+    lines = [
+        '# Milestone 2 development evidence', '',
+        'KH6001CMD - English Premier League outcome prediction; student/seed 202301228.', '',
+        'Technical working notes and numerical evidence for the student\'s own analysis; not a finished coursework report.', '',
+        '## Inputs and evaluation boundary', '',
+        'Verified immutable Milestone 1: personalised 1,425 rows; cleaned 1,425 x 19; '
+        '17 predictors plus Date metadata and FTR (H/D/A). Eight historical features are preserved. '
+        'No rows are resampled, dropped or silently repaired. The 276 matches in 2025/26 are locked. '
+        'Label reads for compulsory input integrity are not model evaluation; no holdout class summaries are generated.', '',
+        '| Fold | Training seasons | Training rows | Validation season | Validation rows | Last train date | First validation date |',
+        '|---|---|---:|---|---:|---|---|',
+    ]
+    for row in folds.to_dict('records'):
+        lines.append(f'| {row["fold"]} | {row["train_seasons"]} | {row["train_rows"]} | '
+                     f'{row["validation_season"]} | {row["validation_rows"]} | {row["train_end"]} | {row["validation_start"]} |')
+    lines += ['', 'Median imputation and StandardScaler apply to numeric inputs; most-frequent imputation and '
+              'OneHotEncoder(ignore unknowns) apply to categorical inputs. Every fit is inside a training-fold pipeline. '
+              'Dense encoding is computationally small and permits identical preprocessing for all models. '
+              'Fitted statistics/vocabularies are independently checked against each training fold.', '',
+              '## Actual development results', '',
+              'Selection uses the unweighted mean of three fold macro-F1 scores. Macro-F1 gives draws the same '
+              'weight as each victory class. Pooled scores are recomputed from validation predictions, not averaged.', '',
+              '| Model | Configuration | Mean accuracy | Mean macro-F1 | Fold SD macro-F1 | Mean weighted-F1 | Pooled macro-F1 |',
+              '|---|---|---:|---:|---:|---:|---:|']
+    for row in comparison.to_dict('records'):
+        lines.append(f'| {row["model"]} | {row["variant"]} | {row["mean_fold_accuracy"]:.6f} | '
+                     f'{row["mean_fold_f1_macro"]:.6f} | {row["std_fold_f1_macro"]:.6f} | '
+                     f'{row["mean_fold_f1_weighted"]:.6f} | {row["pooled_oof_f1_macro"]:.6f} |')
+    lines += ['', f'Selected: **{selected["model"]} / {selected["variant"]}**, '
+              f'mean development macro-F1 **{selected["score"]:.6f}**. '
+              'Ties use model then variant lexicographically; baseline is excluded from supervised selection.', '',
+              '## Search settings and measured effects', '',
+              'GridSearchCV uses the exact explicit season folds, macro-F1 objective, one worker, no final refit, '
+              'and errors raised rather than hidden. There are 32 candidates / 96 search fits overall. '
+              'All stochastic estimators use seed 202301228. Reference settings are configured defaults: '
+              'LR C=1 and no class weighting (lbfgs, max_iter=3000, tol=1e-6); '
+              'RF 100 trees, depth 8, leaf size 2, sqrt feature sampling; '
+              'GB 100 stages, learning rate .1, depth 3, leaf size 5, no early stopping. '
+              'RF/GB complexity controls deliberately differ from unrestricted library defaults. '
+              'Each search includes its reference configuration.', '']
+    for name, optimum in best.items():
+        reference = comparison.loc[(comparison['model'] == name) & comparison['variant'].eq('default')].iloc[0]
+        tuned = comparison.loc[(comparison['model'] == name) & comparison['variant'].eq('tuned')].iloc[0]
+        delta = tuned['mean_fold_f1_macro'] - reference['mean_fold_f1_macro']
+        lines += [f'- {name}: `{json.dumps(optimum["params"], sort_keys=True)}`; '
+                  f'mean macro-F1 {optimum["mean_cv_f1_macro"]:.6f}; '
+                  f'folds {", ".join(f"{value:.6f}" for value in optimum["fold_f1_macro"])}; '
+                  f'change from reference {delta:+.6f}; search {optimum["search_seconds"]:.2f} seconds.']
+    base = comparison.loc[comparison['model'].eq('LogisticRegression') & comparison['variant'].eq('default')].iloc[0]
+    cluster = comparison.loc[comparison['variant'].eq('kmeans_distances')].iloc[0]
+    delta = cluster['mean_fold_f1_macro'] - base['mean_fold_f1_macro']
+    lines += ['', '## Unsupervised experiment', '',
+              'A defensible exploratory use of K-Means is a coarse representation of joint home/away form. '
+              'A separate pipeline branch imputes/scales only the eight historical inputs and fits three clusters '
+              '(n_init=20). It appends three distances, retaining the original 17 raw input columns. '
+              'K-Means never uses outcome labels; no test data is transformed. Compare with reference logistic '
+              f'regression: mean macro-F1 difference **{delta:+.6f}**. '
+              + ('This experiment improved the measured development score.' if delta > 0 else
+                 'This experiment did not improve the measured development score.') +
+              ' It is not tuned and is eligible for selection alongside other supervised pipelines.', '',
+              '## Evidence and reproduction', '',
+              'Run from the project root:', '', '```powershell',
+              'python -m unittest discover -s milestone2/tests -v',
+              'python milestone2/run_notebook.py',
+              'python milestone2/verify_results.py', '```', '',
+              'Use the versions in `requirements-milestone2.txt` (the existing requirements-verified.txt is unchanged). '
+              'Open football_milestone2.ipynb and Run All from either the project or milestone2 directory. '
+              'run_notebook.py clears old outputs, starts a new Python kernel, executes all cells, saves outputs '
+              'even on failure, and records execution_summary.json. Check that file for actual execution status; '
+              'this summary alone is not an execution-success claim.', '',
+              'CSV evidence includes model comparison, every search candidate with split scores/timings, '
+              '6,952 validation predictions (8 configurations x 869 matches), fold metrics and per-class '
+              'precision/recall/F1/support. Confusion matrices use true rows/predicted columns in H,D,A order '
+              'and are saved per fold and pooled in JSON, with pooled PNG panels. Fold ID lists and '
+              'preprocessing statistics document evaluation membership and fitted scopes. '
+              'Selected search scores are checked against independently refitted tuned-fold predictions.', '',
+              '## Limitations and next boundary', '', LIMITATIONS]
+    (Path(root) / 'milestone2/development_summary.md').write_text('\n'.join(lines), encoding='utf-8')
