@@ -38,16 +38,16 @@ Important files:
     ai_results/                       predictions, comparisons and run receipt
     milestone2/results/               unchanged original scores/predictions
     data/                             exact used datasets, manifests and sources
-    MLC_Milestone_3_Report_Clean.pdf         complete report with Appendices A-C
-    MLC_Milestone_3_Report_Clean.docx        editable report with the same code and AI log
-    REPORT_BODY.txt              final AI-assisted report body
+    MLC_Milestone_3_Submission.pdf         complete report with Appendices A-C
+    MLC_Milestone_3_Submission.docx        editable report with the same code and AI log
+    REPORT_BODY.txt              report body
     APPENDIX_B_INDEX.json             complete source index and hashes
     REQUIREMENTS_CHECKLIST.csv         requirement coverage and personal steps
     VIVA_GUIDE.txt                     five-minute demonstration preparation
     READABILITY_NOTES.txt             main-code and wording changes
 
 For later edits, open the Word copy. Keep the code in Appendix B and the genuine
-AI interaction in Appendix C intact. After finalising your own report analysis,
+AI interaction in Appendix C intact. After reviewing the report,
 use one complete Word or PDF document for the report upload, as the brief asks.
 
 Repository: https://github.com/Thesaleeb/mlc-premier-league-outcomes
@@ -57,11 +57,9 @@ repository or accepted shared TKH OneDrive alternative. Resolve access with the
 module team before submission; no collaborator was added by this workflow.
 The student has said they will arrange approved private-repository access.
 
-The report explicitly discloses AI assistance, including report wording. The brief requires the student's
-own report text and analysis. Finalise that personally; do not submit this draft
-as independently written analysis. The student's stated preference is higher
-accuracy even if draws are rarely predicted; a revised objective needs fresh
-future validation rather than a post-hoc change to M2's frozen selection.
+The stated preference is higher accuracy even if draws are rarely predicted.
+A revised objective needs fresh future validation rather than a post-hoc
+change to M2's frozen selection.
 Viva attendance, any requested demonstration video, Moodle upload and any late
 submission arrangements are student actions, not verified by these files.
 

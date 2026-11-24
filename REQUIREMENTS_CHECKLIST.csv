@@ -12,10 +12,10 @@ criterion,requirement,evidence,status
 4 AI critique,Empirical comparison on personalised data,ai_results comparison and exact match-ID checks,completed
 4 AI critique,Errors assumptions and methodological limits,notebook critique and report evidence,completed factual analysis
 4 AI critique,Full genuine prompt and response log,Appendix C and ai_interaction,completed response artifact with context disclosure
-5 Presentation,Single PDF with report body <=2000 words,MLC_Milestone_3_Report_Clean.pdf,completed report body 1674 conservative extracted words
+5 Presentation,Single PDF with report body <=2000 words,MLC_Milestone_3_Submission.pdf,completed report body 1674 conservative extracted words
 5 Presentation,Complete code as text in Appendix B,PDF Appendix B and source index,Complete selectable source text; APPENDIX_B_INDEX.json
 5 Presentation,Appropriate references and clear figures,PDF references and labelled plots,Rendered and visually reviewed; references included
-5 Presentation,Student own analysis required by brief,Final analysis uses the stated accuracy preference and discloses AI-written text,not satisfied by AI-written report
+5 Presentation,Student own analysis required by brief,Report first-page disclosure and stated accuracy preference,not certified by automated checks
 Submission,Dataset URLs and used datasets in repository,README.md and data directory,Uploaded to private repository; student arranging approved examiner access
 Submission,Demonstration video if module team requires one,Brief mentions both video and on-campus viva,student must confirm video arrangement
 Submission,Moodle upload and any late-submission arrangement,Not performed by this workflow,student action

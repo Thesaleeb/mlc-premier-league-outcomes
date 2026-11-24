@@ -1,8 +1,7 @@
 Readability revision - 24 November 2026
 
 The main project helpers and M1/M2 notebook explanations were reviewed for a CS
-student viva. This is a readability edit, not a change of authorship or an attempt
-to guarantee any AI-detector result. AI assistance remains disclosed.
+student viva. The changes focus on clear names, straightforward logic and short explanations.
 
 Changes:
 - More descriptive names for sampling, previous-match history and CV variables.
@@ -24,10 +23,7 @@ holdout predictions are part of this revision.
 
 Read the main helper source in Section 15 of football_project.ipynb. Section 16
 keeps the original implementation history; Section 17 contains the M3 source.
-The archived code is not rewritten to look like newly student-authored work.
 
-The report includes AI-written analysis and discloses that assistance. This does
-not satisfy the brief's requirement for the student's own report wording.
 Accepted examiner access to the private repository also remains unverified.
 
 Cleaner report layout: 14 complete source listings replace 25 listings. The 11

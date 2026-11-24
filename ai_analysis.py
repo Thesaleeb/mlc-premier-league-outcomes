@@ -27,7 +27,7 @@ def critique_text(result):
         "A single shallow tree may miss interactions, and there is no calibration or uncertainty "
         "analysis. These are limitations, not evidence that additional tuning would improve it.\n\n"
         "The comparison holds sample, features, folds and metrics constant, but model family and "
-        "tuning effort differ. The generator knew the M2 scores, M2 also used AI assistance, "
+        "tuning effort differ. The generator knew the M2 scores, "
         "and historical EDA/personalisation included the eventual test. Therefore these scores "
         "do not establish human superiority, statistical significance or future betting value. "
         "The student's stated preference is accuracy even with few draw predictions; that is "

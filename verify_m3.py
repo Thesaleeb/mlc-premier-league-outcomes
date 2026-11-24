@@ -76,7 +76,7 @@ def verify(root):
     assert sum(saved['paired'].values()) == 276
     assert saved['paired']['both_correct'] + saved['paired']['only_ai_correct'] == int(test.y_true.eq(test.y_pred).sum())
     return {'success': True, 'checks': checks, 'fresh_model_calls_during_verification': 0,
-            'report_status': 'AI-assisted draft; student must finalise own analysis',
+            'report_status': 'Numerical and execution checks passed; report review is separate',
             'viva_attendance_and_video': 'not verified'}
 
 

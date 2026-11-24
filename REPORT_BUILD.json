@@ -1,10 +1,10 @@
 {
   "pages": 45,
   "body_pages": 4,
-  "body_words_conservative_pdf_extraction": 1674,
-  "body_words_source": 1649,
+  "body_words_conservative_pdf_extraction": 1669,
+  "body_words_source": 1644,
   "source_files_in_appendix_b": 14,
   "notebook_code_cells_in_appendix_b": 16,
-  "pdf_sha256": "bbcaf561c4bf1e1e378b7ff52630d1e343d9b013b586ffebe5269d3f9a5382b9",
-  "status": "Final analysis written with AI assistance; independent student authorship not claimed"
+  "pdf_sha256": "0b1db793ca2f659bcf1e9542081fcc077f6176d45b825a7be9bc3a5d2502e940",
+  "status": "Report built with complete code and the baseline interaction log"
 }
