@@ -38,9 +38,9 @@ Important files:
     ai_results/                       predictions, comparisons and run receipt
     milestone2/results/               unchanged original scores/predictions
     data/                             exact used datasets, manifests and sources
-    MLC_Final_Report_DRAFT.pdf         single report draft with Appendices A-C
-    MLC_Final_Report_DRAFT.docx        editable report with the same code and AI log
-    REPORT_BODY_DRAFT.txt              editable AI-assisted body evidence
+    MLC_Milestone_3_Report_Clean.pdf         complete report with Appendices A-C
+    MLC_Milestone_3_Report_Clean.docx        editable report with the same code and AI log
+    REPORT_BODY.txt              final AI-assisted report body
     APPENDIX_B_INDEX.json             complete source index and hashes
     REQUIREMENTS_CHECKLIST.csv         requirement coverage and personal steps
     VIVA_GUIDE.txt                     five-minute demonstration preparation
@@ -57,7 +57,7 @@ repository or accepted shared TKH OneDrive alternative. Resolve access with the
 module team before submission; no collaborator was added by this workflow.
 The student has said they will arrange approved private-repository access.
 
-The PDF is explicitly an AI-assisted review draft. The brief requires the student's
+The report explicitly discloses AI assistance, including report wording. The brief requires the student's
 own report text and analysis. Finalise that personally; do not submit this draft
 as independently written analysis. The student's stated preference is higher
 accuracy even if draws are rarely predicted; a revised objective needs fresh

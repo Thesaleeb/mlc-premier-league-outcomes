@@ -12,7 +12,10 @@ Changes:
 - Removed duplicated notebook wording and clarified that LR's highest test
   macro-F1 claim applies to the M2 models, before the separate AI comparison.
 - Review cells now display the existing AI figures without rewriting them.
-- Reworded the report draft in clearer English and added the missing Table 2 caption.
+- Reworded the report in clearer English and added the missing Table 2 caption.
+- Completed the final interpretation using the stated preference for accuracy,
+  with the exact home-win, draw and away-win trade-offs and probability scores.
+- Kept the conclusion consistent between the notebook and the complete report.
 
 The AI baseline code, generated response, protocol, predictions, scores and figures
 are kept byte-for-byte. Original historical source snapshots and M2 results remain
@@ -23,6 +26,11 @@ Read the main helper source in Section 15 of football_project.ipynb. Section 16
 keeps the original implementation history; Section 17 contains the M3 source.
 The archived code is not rewritten to look like newly student-authored work.
 
-The report remains an AI-assisted draft. The brief requires your own analysis and
-wording. You still need to finalise that yourself and arrange accepted examiner
-access while keeping your repository private.
+The report includes AI-written analysis and discloses that assistance. This does
+not satisfy the brief's requirement for the student's own report wording.
+Accepted examiner access to the private repository also remains unverified.
+
+Cleaner report layout: 14 complete source listings replace 25 listings. The 11
+superseded M2 listings stay unchanged in evidence/source. The final notebook code,
+all 13 current Python modules and the original M1 analysis code remain in Appendix B.
+Tables use light horizontal rules and file listings no longer force new pages.
