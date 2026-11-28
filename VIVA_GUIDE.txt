@@ -21,7 +21,7 @@ Tree recognised 9/73 draws, LR 14/73; tree was worse on log loss and Brier.
 3:30-4:30 Explain the critique: arbitrary untuned tree settings, no guaranteed
 draw recall from balancing, redundant scaling/Div, uncertain future availability
 of referee and kickoff metadata, and uncalibrated tree probabilities. The AI
-knew M2 scores, and M2 also had AI help. This is not human-versus-AI evidence.
+knew M2 scores. This retrospective comparison cannot establish human-versus-AI superiority.
 
 4:30-5:00 Own conclusion: the student prefers accuracy even with few draws.
 That differs from the original metric. GB had 48.55% historical-test accuracy,

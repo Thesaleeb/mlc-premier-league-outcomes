@@ -6,11 +6,11 @@ Open football_project.ipynb from this folder, with Python 3.13.6 and the pinned
 requirements.txt environment. Keep all subfolders together. Run all 16 code cells.
 No notebook cell installs packages, downloads data or calls an external service.
 
-Sections 1-11 review M1/M2 frozen results with fitting/prediction blocked. Section
-12 performs only the new fixed AI-tree experiment if its evidence is absent.
-With the included evidence, Run All verifies and loads saved results instead.
-It does not train the M2 models or repeat any historical holdout predictions.
-An incomplete baseline run raises an error; never delete its receipt to retry.
+Sections 1-11 review the frozen M1/M2 results. Sections 12-14 check and explain
+the separate completed AI baseline. All 16 code cells run with model fitting and
+prediction blocked. The last cell confirms that the call count is zero.
+Missing or inconsistent evidence stops execution; restore the original files.
+The baseline's original implementation remains available for inspection.
 
 The notebook includes the historical training source as text references. The
 exact original notebook outputs and code are in evidence/. There is one final
@@ -19,9 +19,9 @@ folder was not modified. Old M2 packaging receipts describe that earlier stage.
 
 Run the read-only independent checks from this folder:
     python -B verify_m3.py
-Do not use the legacy full M2 audit as a check of the new notebook cell count;
-its first-stage assumptions describe the original 14-cell review notebook.
-verify_m3.py reuses its applicable data/model checks and adds the M3 checks.
+The checks recalculate metrics, compare match identities and folds, verify
+training-only preprocessing, and check the original baseline log. They review
+saved experiments; they do not create a new experiment.
 
 Actual results, on exactly the same 276 historical test matches:
     Tuned M2 LR: accuracy 42.03%, macro-F1 .3938, weighted-F1 .4140
@@ -32,19 +32,22 @@ The tree had lower mean-fold development macro-F1 (.371267 versus .411239).
 This retrospective comparison is not evidence of human-versus-AI superiority.
 
 Important files:
-    ai_baseline.py                    fixed code hashed before the run
-    ai_analysis.py                    results, charts and factual critique
-    ai_interaction/                   genuine request, full response, protocol
-    ai_results/                       predictions, comparisons and run receipt
-    milestone2/results/               unchanged original scores/predictions
-    data/                             exact used datasets, manifests and sources
-    MLC_Milestone_3_Submission.pdf         complete report with Appendices A-C
-    MLC_Milestone_3_Submission.docx        editable report with the same code and AI log
-    REPORT_BODY.txt              report body
-    APPENDIX_B_INDEX.json             complete source index and hashes
-    REQUIREMENTS_CHECKLIST.csv         requirement coverage and personal steps
-    VIVA_GUIDE.txt                     five-minute demonstration preparation
-    READABILITY_NOTES.txt             main-code and wording changes
+- football_project.ipynb: the final notebook with executed outputs.
+- data_preparation.py and milestone2/: the main project helpers and model setup.
+- ai_baseline.py: the fixed generated baseline code, unchanged since scoring.
+- ai_analysis.py: comparison tables, figures and factual critique.
+- ai_interaction/: the actual request, full response and pre-run protocol.
+- ai_results/: baseline predictions, comparison and original run receipt.
+- milestone2/results/: the original M2 scores and predictions.
+- data/: the exact used datasets, manifests and source links.
+- MLC_Milestone_3_Submission.pdf: the complete report and Appendices A-C.
+- MLC_Milestone_3_Submission.docx: the editable version of the same report.
+- REPORT_BODY.txt: the report body text.
+- APPENDIX_B_INDEX.json: included source files and their hashes.
+- REQUIREMENTS_CHECKLIST.csv: requirements, evidence and remaining personal steps.
+- M3_VERIFICATION.json: results of the independent technical checks.
+- VIVA_GUIDE.txt: a five-minute demonstration outline and practice questions.
+- READABILITY_NOTES.txt: the readability changes and preserved evidence.
 
 For later edits, open the Word copy. Keep the code in Appendix B and the genuine
 AI interaction in Appendix C intact. After reviewing the report,

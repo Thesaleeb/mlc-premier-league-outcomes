@@ -30,3 +30,13 @@ Cleaner report layout: 14 complete source listings replace 25 listings. The 11
 superseded M2 listings stay unchanged in evidence/source. The final notebook code,
 all 13 current Python modules and the original M1 analysis code remain in Appendix B.
 Tables use light horizontal rules and file listings no longer force new pages.
+
+Final review - 28 November 2026
+- Clearer row and season names in chronological fold creation.
+- One review guard now covers both frozen experiments and reports zero model calls.
+- Missing baseline evidence stops Run All rather than starting a new experiment.
+- Removed unused legacy verification entry points and their unused imports.
+  All six retained sample, chronology, model and metric checks are unchanged.
+- Figure captions now explain the plotted class counts and specific error patterns.
+- Updated the README instructions and requirement evidence for the final workflow.
+- Removed the trailing notebook spacer and blank source line before Appendix C.

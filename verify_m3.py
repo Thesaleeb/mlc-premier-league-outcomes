@@ -26,14 +26,15 @@ def matrix_metrics(rows):
 def verify(root):
     root = Path(root).resolve()
     checks = []
-    # The first seven M2 audit groups do not assume the old 14-cell notebook.
+    details = {}
+    # These six data and model checks also apply to the final notebook.
     historical.ROOT = root
     historical.RESULTS = root / 'milestone2/results'
-    with block_model_calls():
+    with block_model_calls() as blocked_methods:
         for function in [historical.verify_sample_and_features, historical.verify_history,
                          historical.verify_development, historical.verify_search_and_selection,
                          historical.verify_final, historical.verify_synthetic_and_guards]:
-            function()
+            details[function.__name__] = function()
             checks.append(function.__name__)
         frozen = json.loads((root / 'evidence/copied_artifacts.json').read_text())
         for name, expected in frozen.items():
@@ -41,6 +42,8 @@ def verify(root):
         checks.append(f'{len(frozen)} unchanged M2 frozen artifacts')
         # All sklearn fitting and predicting is blocked: this must use only the cache.
         actual = run_or_load(root)
+        attempted_calls = sum(method.call_count for method in blocked_methods)
+        assert attempted_calls == 0, 'A model call was attempted during verification'
     saved = json.loads((root / 'ai_results/comparison.json').read_text())
     assert actual == saved, 'Written comparison differs from reconstructed result'
     test = pd.read_csv(root / 'ai_results/test_predictions.csv')
@@ -72,10 +75,18 @@ def verify(root):
     code = [cell for cell in notebook.cells if cell.cell_type == 'code']
     assert [cell.execution_count for cell in code] == list(range(1, len(code)+1))
     assert not any(output.output_type == 'error' for cell in code for output in cell.outputs)
+    assert len(code) == 16, 'The final review should have 16 executable cells'
+    output_text = ''.join(output.get('text', '') for cell in code for output in cell.outputs
+                          if output.output_type == 'stream')
+    assert 'Model fitting and prediction calls during this run: 0' in output_text
+    assert '_review_guard.__enter__()' in code[0].source
+    assert not any('_review_guard.__exit__' in cell.source for cell in code)
     checks.append(f'{len(code)} sequentially executed notebook cells without errors')
+    checks.append('notebook review guard remains active and records zero model calls')
     assert sum(saved['paired'].values()) == 276
     assert saved['paired']['both_correct'] + saved['paired']['only_ai_correct'] == int(test.y_true.eq(test.y_pred).sum())
-    return {'success': True, 'checks': checks, 'fresh_model_calls_during_verification': 0,
+    return {'success': True, 'checks': checks, 'details': details,
+            'fresh_model_calls_during_verification': attempted_calls,
             'report_status': 'Numerical and execution checks passed; report review is separate',
             'viva_attendance_and_video': 'not verified'}
 

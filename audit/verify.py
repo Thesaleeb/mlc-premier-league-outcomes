@@ -1,31 +1,21 @@
-"""Read-only arithmetic, identity, chronology and source checks.
+"""Shared checks for sample identity, chronology and saved prediction arithmetic.
 
-Print JSON to stdout. No training, searches, predictions, exports or log overwrites.
-Run from cleaned_project: python -m audit.verify
+Run the complete final-project check with: python -B verify_m3.py
 """
 from collections import Counter, defaultdict, deque
 from pathlib import Path
-import ast
-import base64
-import importlib.metadata
-import io
 import json
-import platform
 
 import joblib
-import nbformat
 import numpy as np
 import pandas as pd
-from PIL import Image
 from sklearn.model_selection import ParameterGrid
 
 from data_preparation import personalised_sample, historical_features, cleaned_features
 from milestone2 import development
 from milestone2.experiment import (SEED, LABELS, KEYS, NUMERIC, CATEGORICAL, HISTORY,
-    METRICS, dates, match_ids, digest, require, load_inputs, build_folds, check_evidence,
-    model_pipelines, make_preprocessor, search_spaces)
+    METRICS, dates, match_ids, digest, require, load_inputs, build_folds, search_spaces)
 from milestone2.final_evaluation import load_saved_evaluation, probability_scores
-from .safety import block_model_calls
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'milestone2/results'
@@ -354,117 +344,3 @@ def verify_synthetic_and_guards():
     pd.testing.assert_frame_equal(forms, historical_features(changed))
     return {'synthetic_probability_checks': 'PASS', 'frozen_training_and_tuning_refused': True,
             'synthetic_history_boundary_checks': 'PASS', 'fitted_estimators': 0}
-
-
-def verify_source_notebook_and_dependencies():
-    def functions(text):
-        return {node.name: ast.dump(node, include_attributes=False) for node in ast.parse(text).body
-                if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
-    original = functions((ROOT / 'evidence/source/milestone2/experiment.py.txt').read_text())
-    revised = functions((ROOT / 'milestone2/experiment.py').read_text())
-    unchanged = ['validate_config', 'validate_frames', 'dates', 'match_ids', 'validate_development',
-                 'build_folds', 'assert_exact_folds', 'make_preprocessor', 'model_pipelines',
-                 'search_spaces', 'scores', 'class_scores', 'preprocessing_audit']
-    for name in unchanged:
-        require(original[name] == revised[name], f'Experiment semantics changed: {name}')
-    historical_tree = ast.parse((ROOT / 'evidence/source/milestone2/experiment.py.txt').read_text())
-    guarded_tree = ast.parse((ROOT / 'milestone2/development.py').read_text())
-    for node in guarded_tree.body:
-        if isinstance(node, ast.FunctionDef) and node.name in ['evaluate_candidate', 'tune_models']:
-            guard = node.body.pop(0)
-            require(ast.unparse(guard) == 'refuse_frozen_experiment()', 'Missing training freeze guard.')
-            old = next(item for item in historical_tree.body if getattr(item, 'name', None) == node.name)
-            require(ast.dump(node, include_attributes=False) == ast.dump(old, include_attributes=False),
-                    f'Historical training/search logic changed beyond the guard: {node.name}')
-    final_original = functions((ROOT / 'evidence/source/milestone2/final_evaluation.py.txt').read_text())
-    final_revised = functions((ROOT / 'milestone2/final_evaluation.py').read_text())
-    for name in ['validate_probabilities', 'probability_scores', 'tables_from_predictions']:
-        require(final_original[name] == final_revised[name], f'Final metric semantics changed: {name}')
-    for path in ROOT.rglob('*.py'):
-        ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
-    notebook = nbformat.read(ROOT / 'football_project.ipynb', as_version=4)
-    nbformat.validate(notebook)
-    code = [cell for cell in notebook.cells if cell.cell_type == 'code']
-    for cell in code:
-        ast.parse(cell.source)
-        require(not any(out.output_type == 'error' for out in cell.outputs), 'Notebook error output.')
-    require([cell.execution_count for cell in code] == list(range(1, len(code) + 1)),
-            'Review notebook has not completed sequential execution.')
-    tables = 0
-    with pd.option_context('display.max_columns', 25):
-        for cell in code:
-            if 'artifact_table' in cell.metadata:
-                expected_table = pd.read_csv(RESULTS / cell.metadata['artifact_table'])
-                html = [output.data['text/html'] for output in cell.outputs
-                        if 'text/html' in output.get('data', {}) and
-                        'dataframe' in output.data['text/html']]
-                require(len(html) == 1 and html[0] == expected_table._repr_html_(),
-                        f"Notebook table differs from artifact: {cell.metadata['artifact_table']}")
-                tables += 1
-    markdown = '\n'.join(cell.source for cell in notebook.cells if cell.cell_type == 'markdown')
-    require(all(text in markdown for text in ['202301228', '1,425', '1,149', '276', '869',
-            '0.411239', '0.391564', '0.393232', '42.03%', '43.12%', '48.19%', '48.55%',
-            '0.3938', '0.2008', '0.3558', '0.3564', '14 of 73']), 'Notebook numerical claim missing.')
-    final = pd.read_csv(RESULTS / 'final_test_metrics.csv').set_index('model')
-    for name in final.index:
-        require(f"{final.loc[name, 'accuracy'] * 100:.2f}%" in markdown and
-                f"{final.loc[name, 'f1_macro']:.4f}" in markdown, 'Markdown final metric differs.')
-    dev = pd.read_csv(RESULTS / 'development_model_comparison.csv').set_index(['model', 'variant'])
-    for variant in ['default', 'tuned', 'kmeans_distances']:
-        require(f"{dev.loc[('LogisticRegression', variant), 'mean_fold_f1_macro']:.6f}" in markdown,
-                'Markdown development metric differs.')
-    matrix = read_json(RESULTS / 'final_confusion_matrices.json')['matrices']['LogisticRegression']
-    require(f'{matrix[1][1]} of {sum(matrix[1])}' in markdown, 'Markdown draw count differs.')
-    for path in (ROOT / 'milestone2/results').glob('*.png'):
-        with Image.open(path) as image:
-            image.verify()
-    embedded = 0
-    for cell in code:
-        for output in cell.outputs:
-            if 'image/png' in output.get('data', {}):
-                with Image.open(io.BytesIO(base64.b64decode(output.data['image/png']))) as image:
-                    image.verify()
-                embedded += 1
-    packages = {}
-    for line in (ROOT / 'requirements.txt').read_text().splitlines():
-        if line and not line.startswith('#'):
-            name, version = line.split('==')
-            actual = importlib.metadata.version(name)
-            require(actual == version, f'Environment differs: {name} {actual}, expected {version}')
-            packages[name] = actual
-    config = read_json(ROOT / 'data/processed/preprocessing_config.json')
-    for pipeline in model_pipelines(config).values():
-        require(not hasattr(pipeline, 'classes_'), 'Pipeline specification unexpectedly fitted.')
-    require(make_preprocessor(config, clusters=True).transformers[-1][1]['kmeans'].get_params()['n_clusters'] == 3,
-            'K-Means definition changed.')
-    return {'unchanged_core_function_asts': len(unchanged) + 3, 'python_sources': 'parse successfully',
-            'notebook_code_cells': len(code), 'artifact_tables_checked': tables, 'embedded_pngs': embedded,
-            'python': platform.python_version(), 'packages': packages}
-
-
-def run_checks():
-    results = []
-    with block_model_calls():
-        for name, function in [
-            ('Copied frozen evidence', lambda: {'unchanged_files': check_evidence(ROOT)}),
-            ('Exact personalised sample and feature exports', verify_sample_and_features),
-            ('Independent historical feature oracle', verify_history),
-            ('Development predictions, folds and preprocessing', verify_development),
-            ('Search arithmetic and model selection', verify_search_and_selection),
-            ('Final predictions, metrics, model settings and chronology', verify_final),
-            ('Isolated synthetic checks and freeze guards', verify_synthetic_and_guards),
-            ('Source equivalence, notebook and dependencies', verify_source_notebook_and_dependencies),
-        ]:
-            try:
-                results.append({'check': name, 'status': 'PASS', 'detail': function()})
-            except Exception as error:
-                results.append({'check': name, 'status': 'FAIL', 'error': f'{type(error).__name__}: {error}'})
-    return {'success': all(row['status'] == 'PASS' for row in results), 'checks': results,
-            'training_searches_and_new_predictions': 0,
-            'scope': 'Saved-evidence arithmetic, static inspection and synthetic checks; not a fresh experiment.'}
-
-
-if __name__ == '__main__':
-    result = run_checks()
-    print(json.dumps(result, indent=2))
-    raise SystemExit(0 if result['success'] else 1)

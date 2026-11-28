@@ -222,26 +222,26 @@ def build_folds(development):
     validate_development(development)
     parsed = dates(development)
     folds, rows = [], []
-    for i, valid_season in enumerate(SEASONS[1:], start=1):
-        train_seasons = SEASONS[:i]
-        train = np.flatnonzero(development['Season'].isin(train_seasons))
-        valid = np.flatnonzero(development['Season'].eq(valid_season))
-        require(parsed.iloc[train].max() < parsed.iloc[valid].min(), f'Fold {i}: chronology violated.')
-        require(not set(parsed.iloc[train]) & set(parsed.iloc[valid]), f'Fold {i}: date split across partitions.')
-        require(not set(train) & set(valid), f'Fold {i}: overlapping rows.')
-        for name, index in [('train', train), ('validation', valid)]:
-            require(set(development.iloc[index]['FTR']) == set(LABELS), f'Fold {i}: missing {name} class.')
+    for fold_number, validation_season in enumerate(SEASONS[1:], start=1):
+        train_seasons = SEASONS[:fold_number]
+        train_rows = np.flatnonzero(development['Season'].isin(train_seasons))
+        validation_rows = np.flatnonzero(development['Season'].eq(validation_season))
+        require(parsed.iloc[train_rows].max() < parsed.iloc[validation_rows].min(), f'Fold {fold_number}: chronology violated.')
+        require(not set(parsed.iloc[train_rows]) & set(parsed.iloc[validation_rows]), f'Fold {fold_number}: date split across partitions.')
+        require(not set(train_rows) & set(validation_rows), f'Fold {fold_number}: overlapping rows.')
+        for name, index in [('train', train_rows), ('validation', validation_rows)]:
+            require(set(development.iloc[index]['FTR']) == set(LABELS), f'Fold {fold_number}: missing {name} class.')
             # Each selected date must include every development fixture on that date.
             for when in parsed.iloc[index].unique():
                 require(set(np.flatnonzero(parsed.eq(when))).issubset(set(index)),
-                        f'Fold {i}: partial date group in {name}.')
-        folds.append((train, valid))
-        rows.append({'fold': i, 'train_seasons': ', '.join(train_seasons), 'validation_season': valid_season,
-                     'train_rows': len(train), 'validation_rows': len(valid),
-                     'train_start': str(parsed.iloc[train].min().date()),
-                     'train_end': str(parsed.iloc[train].max().date()),
-                     'validation_start': str(parsed.iloc[valid].min().date()),
-                     'validation_end': str(parsed.iloc[valid].max().date())})
+                        f'Fold {fold_number}: partial date group in {name}.')
+        folds.append((train_rows, validation_rows))
+        rows.append({'fold': fold_number, 'train_seasons': ', '.join(train_seasons), 'validation_season': validation_season,
+                     'train_rows': len(train_rows), 'validation_rows': len(validation_rows),
+                     'train_start': str(parsed.iloc[train_rows].min().date()),
+                     'train_end': str(parsed.iloc[train_rows].max().date()),
+                     'validation_start': str(parsed.iloc[validation_rows].min().date()),
+                     'validation_end': str(parsed.iloc[validation_rows].max().date())})
     require(sum(len(v) for _, v in folds) == 869, 'Expected 869 validation observations (initial 280 train only).')
     return folds, pd.DataFrame(rows)
 

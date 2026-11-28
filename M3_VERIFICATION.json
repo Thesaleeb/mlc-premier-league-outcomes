@@ -12,8 +12,49 @@
     "independent probability metrics",
     "cached replay with all model calls blocked",
     "full generated baseline source matches pre-run response",
-    "16 sequentially executed notebook cells without errors"
+    "16 sequentially executed notebook cells without errors",
+    "notebook review guard remains active and records zero model calls"
   ],
+  "details": {
+    "verify_sample_and_features": {
+      "seed": 202301228,
+      "source_rows": 1900,
+      "sample_rows": 1425,
+      "membership_values_and_order": "exact",
+      "model_inputs": 17
+    },
+    "verify_history": {
+      "source_feature_values": 15200,
+      "personalised_feature_values": 11400,
+      "policy": "strict earlier dates, whole-date updates, last five, cross-season, zero/partial history"
+    },
+    "verify_development": {
+      "configurations": 8,
+      "prediction_rows": 6952,
+      "folds": 3,
+      "per_class_rows": 96,
+      "all_metrics_matrices_fold_membership_and_training_statistics": "PASS"
+    },
+    "verify_search_and_selection": {
+      "candidates": 32,
+      "historical_search_fits": 96,
+      "new_search_fits": 0,
+      "selected_model": "LogisticRegression"
+    },
+    "verify_final": {
+      "models": 4,
+      "saved_prediction_rows": 1104,
+      "test_matches_per_model": 276,
+      "classification_probability_metrics_and_fitted_statistics": "PASS",
+      "new_predictions": 0
+    },
+    "verify_synthetic_and_guards": {
+      "synthetic_probability_checks": "PASS",
+      "frozen_training_and_tuning_refused": true,
+      "synthetic_history_boundary_checks": "PASS",
+      "fitted_estimators": 0
+    }
+  },
   "fresh_model_calls_during_verification": 0,
   "report_status": "Numerical and execution checks passed; report review is separate",
   "viva_attendance_and_video": "not verified"
