@@ -5,6 +5,9 @@ are retained so existing dataset and model references remain usable. The origina
 project, including backups, draft notebooks, teaching materials, report drafts and
 audit programs, remains outside this candidate and is unchanged.
 
+Written reports are excluded from this GitHub distribution. The archived M2
+metadata still records the original package inventory; its report is kept locally.
+
 `copied_artifacts.json` records the original bytes copied into this candidate.
 `source_map.json` maps original implementation paths to exact `.py.txt` snapshots.
 Historical freeze/metadata receipts reference the original source hashes, not the

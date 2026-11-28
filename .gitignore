@@ -3,3 +3,10 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 ~$*
+
+# Reports are submitted separately and kept off GitHub.
+/MLC_Milestone_3_Submission.docx
+/MLC_Milestone_3_Submission.pdf
+/REPORT_BODY.txt
+/REPORT_BUILD.json
+/evidence/m2_package_metadata/MS2Report.pdf

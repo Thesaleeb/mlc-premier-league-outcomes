@@ -11,11 +11,11 @@ criterion,requirement,evidence,status
 4 AI critique,Actual generated baseline on same task,ai_interaction and ai_baseline.py,completed
 4 AI critique,Empirical comparison on personalised data,ai_results comparison and exact match-ID checks,completed
 4 AI critique,Errors assumptions and methodological limits,notebook critique and report evidence,completed factual analysis
-4 AI critique,Full genuine prompt and response log,Appendix C and ai_interaction,completed response artifact with context disclosure
-5 Presentation,Single complete Word or PDF with report body <=2000 words,MLC_Milestone_3_Submission.pdf and .docx; REPORT_BUILD.json,Report body 1725 conservative extracted words; 1700 source words
-5 Presentation,Complete code as text in Appendix B,PDF Appendix B and source index,Complete selectable source text; APPENDIX_B_INDEX.json
-5 Presentation,Appropriate references and clear figures,PDF references and labelled plots,Rendered and visually reviewed; references included
-5 Presentation,Student own analysis required by brief,Report first-page disclosure and stated accuracy preference,Unresolved: current report includes disclosed generated wording; automated checks cannot satisfy the own-writing requirement
+4 AI critique,Full genuine prompt and response log,Repository ai_interaction; Appendix C in the separate local report,completed response artifact with context disclosure
+5 Presentation,Single complete Word or PDF with report body <=2000 words,Local Word/PDF report supplied separately; excluded from this repository,Report body 1725 conservative extracted words; 1700 source words
+5 Presentation,Complete code as text in Appendix B,Local report Appendix B supplied separately; repository APPENDIX_B_INDEX.json,Complete selectable source text; APPENDIX_B_INDEX.json
+5 Presentation,Appropriate references and clear figures,Local report references supplied separately; repository labelled plots,Rendered and visually reviewed; references included
+5 Presentation,Student own analysis required by brief,Local report first-page disclosure and stated accuracy preference; report supplied separately,Unresolved: current report includes disclosed generated wording; automated checks cannot satisfy the own-writing requirement
 Submission,Dataset URLs and used datasets in repository,README.md and data directory,Uploaded to private repository; student arranging approved examiner access
 Submission,Demonstration video if module team requires one,Brief mentions both video and on-campus viva,student must confirm video arrangement
 Submission,Moodle upload and any late-submission arrangement,Not performed by this workflow,student action

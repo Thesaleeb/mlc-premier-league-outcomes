@@ -42,18 +42,15 @@ Important files:
 - ai_results/: baseline predictions, comparison and original run receipt.
 - milestone2/results/: the original M2 scores and predictions.
 - data/: the exact used datasets, manifests and source links.
-- MLC_Milestone_3_Submission.pdf: the complete report and Appendices A-C.
-- MLC_Milestone_3_Submission.docx: the editable version of the same report.
-- REPORT_BODY.txt: the report body text.
 - APPENDIX_B_INDEX.json: included source files and their hashes.
 - REQUIREMENTS_CHECKLIST.csv: requirements, evidence and remaining personal steps.
 - M3_VERIFICATION.json: results of the independent technical checks.
 - VIVA_GUIDE.txt: a five-minute demonstration outline and practice questions.
 - READABILITY_NOTES.txt: the readability changes and preserved evidence.
 
-For later edits, open the Word copy. Keep the code in Appendix B and the genuine
-AI interaction in Appendix C intact. After reviewing the report,
-use one complete Word or PDF document for the report upload, as the brief asks.
+Reports are kept locally and submitted separately. This repository contains
+the implementation, datasets, results and original baseline interaction log.
+The final Word/PDF, report body and archived M2 report are excluded from GitHub.
 
 Repository: https://github.com/Thesaleeb/mlc-premier-league-outcomes
 The student requested that all repositories be private. This repository therefore
