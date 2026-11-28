@@ -1,10 +1,10 @@
 {
   "pages": 43,
   "body_pages": 4,
-  "body_words_conservative_pdf_extraction": 1678,
-  "body_words_source": 1653,
+  "body_words_conservative_pdf_extraction": 1725,
+  "body_words_source": 1700,
   "source_files_in_appendix_b": 14,
   "notebook_code_cells_in_appendix_b": 16,
-  "pdf_sha256": "d5b2cb4e0f9c69c33322a01dde8f2b78bfb2d981d280eea7b4aa74c6b00acf11",
+  "pdf_sha256": "5381f3f23c70be034729e4a7d0b21bd59b61a8d5d2c150dcca700decfce76052",
   "status": "Report built with complete code and the baseline interaction log"
 }

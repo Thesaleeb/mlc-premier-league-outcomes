@@ -40,3 +40,7 @@ Final review - 28 November 2026
 - Figure captions now explain the plotted class counts and specific error patterns.
 - Updated the README instructions and requirement evidence for the final workflow.
 - Removed the trailing notebook spacer and blank source line before Appendix C.
+
+Last polish - 28 November 2026
+- Clarified what the model families compare and which settings each saved search varies.
+- Kept the implementation and frozen experiment evidence unchanged.

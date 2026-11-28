@@ -12,7 +12,7 @@ criterion,requirement,evidence,status
 4 AI critique,Empirical comparison on personalised data,ai_results comparison and exact match-ID checks,completed
 4 AI critique,Errors assumptions and methodological limits,notebook critique and report evidence,completed factual analysis
 4 AI critique,Full genuine prompt and response log,Appendix C and ai_interaction,completed response artifact with context disclosure
-5 Presentation,Single complete Word or PDF with report body <=2000 words,MLC_Milestone_3_Submission.pdf and .docx; REPORT_BUILD.json,Report body 1678 conservative extracted words; 1653 source words
+5 Presentation,Single complete Word or PDF with report body <=2000 words,MLC_Milestone_3_Submission.pdf and .docx; REPORT_BUILD.json,Report body 1725 conservative extracted words; 1700 source words
 5 Presentation,Complete code as text in Appendix B,PDF Appendix B and source index,Complete selectable source text; APPENDIX_B_INDEX.json
 5 Presentation,Appropriate references and clear figures,PDF references and labelled plots,Rendered and visually reviewed; references included
 5 Presentation,Student own analysis required by brief,Report first-page disclosure and stated accuracy preference,Unresolved: current report includes disclosed generated wording; automated checks cannot satisfy the own-writing requirement
