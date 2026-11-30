@@ -17,4 +17,6 @@ https://www.football-data.co.uk/mmz4281/2324/E0.csv,
 https://www.football-data.co.uk/mmz4281/2425/E0.csv,
 https://www.football-data.co.uk/mmz4281/2526/E0.csv.
 
-The milestone2/ folder contains the separate M2 notebook. Open that folder as the notebook working directory to run it.
+Separate milestone versions:
+https://github.com/Thesaleeb/mlc-premier-league-outcomes/tree/milestone1-revised
+https://github.com/Thesaleeb/mlc-premier-league-outcomes/tree/milestone2-revised
