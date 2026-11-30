@@ -6,8 +6,8 @@ fits preprocessing, trains and tunes models, and evaluates the fixed M3 tree.
 It creates results/ during execution. Saved results are not its input.
 
 Seed: 202301228. Task: home win, draw or away win. The 2025/26 test has been seen before;
-this is a reproduction, not new unseen-test evidence. The original AI interaction is in
-Appendix C of the report supplied separately. Reports are not included in this repository.
+this is a reproduction, not new unseen-test evidence. Section 12 records the new M3-only baseline prompt and its generated code.
+Appendix C of the report supplied separately records this same new interaction. Reports are not included in this repository.
 
 Data: https://www.football-data.co.uk/englandm.php
 Column definitions: https://www.football-data.co.uk/notes.txt

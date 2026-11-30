@@ -1,17 +1,14 @@
 {
-  "created_utc": "2026-11-23T19:24:37.600028+00:00",
-  "tool": "Codex in this chat; exact underlying model version unavailable",
+  "interaction_date": "2026-11-30",
+  "record": "New M3-only baseline generation in the existing chat; not the earlier interaction",
+  "tool": "Codex; exact underlying model version unavailable",
+  "prompt": "Generate only the Milestone 3 decision-tree baseline for predicting home wins, draws and away wins. Use the existing dataset, 17 features, chronological folds and seed 202301228. Set maximum depth to 5, minimum leaf size to 10 and balanced class weights. Return the baseline code only. Do not modify Milestones 1 or 2, or generate report or notebook commentary.",
   "settings": {
     "max_depth": 5,
     "min_samples_leaf": 10,
     "class_weight": "balanced",
     "random_state": 202301228
   },
-  "source_sha256": "f9fb1c72af1e05cfc4ab82a0aba085c0abd946375be46cec44ab6def9ccf9d3e",
-  "data_sha256": "583699d66815d973acaaa4b6876eb81cc8e36e24a7c3622b0b64e0ff3f515a69",
-  "prompt_sha256": "f46d43601cc64e4ed22b9e5e435eea943d63d1dc6d95524e5d9b4e7c09edcbfc",
-  "response_sha256": "50b6cd1ed2f32b89d755c7cdf4a0e03019c558cb3e400301b6102638abbc9961",
-  "context": "M2 source, saved scores and coursework requirements were visible to the AI. The user requested completing the actual baseline on the existing personalised dataset. This records the actual response artifact, not a fabricated separate chat.",
-  "design": "Fixed untuned decision tree; same 17 inputs and training-only preprocessing. Three expanding folds, one fit on 1149 development rows, one predict_proba call on 276 test rows. No M2 model fitting or prediction. Primary metric mean-fold macro F1; also accuracy, weighted F1 and per-class metrics.",
-  "limitations": "Retrospective comparison; generator had seen M2 scores. Earlier full-sample EDA and target-stratified personalisation included eventual test. AI versus tuned M2 confounds model family and tuning; M2 also had AI assistance."
+  "evaluation": "Same 17 inputs and three chronological folds; 1149 development rows and 276 historical test rows. No baseline tuning.",
+  "context": "Existing preprocessing and scoring functions and previous M2 scores were visible. The prompt fixes the model and settings. This is a retrospective reproduction."
 }
