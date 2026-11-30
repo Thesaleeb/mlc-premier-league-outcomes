@@ -1,8 +1,0 @@
-{
-  "data/original/premier_league_combined.csv": "47eb74d2128735778993cb8be149c237b731c212088d8ac24cc915da322aa1b6",
-  "data/processed/premier_league_personalised.csv": "a54968203429396f0290f93e3895a9e86d706acf6b0450dcc04c6f27da115ebc",
-  "data/processed/premier_league_personalised_features.csv": "b318e8101f27e604e4f85c997ca85b20b70ae05f106af66e9f806d8ec7c0baea",
-  "data/processed/premier_league_cleaned.csv": "583699d66815d973acaaa4b6876eb81cc8e36e24a7c3622b0b64e0ff3f515a69",
-  "data/processed/preprocessing_config.json": "1699dd082bbeba8a5812d832357af322ff872c99a27457c347a988fd666cd772",
-  "data/processed/premier_league_history_features.csv": "087b35fc30e69a1607d924602f916b98e135a9b7cfc5da3fda642518171e7734"
-}
